@@ -168,6 +168,10 @@ if(ANDROID AND XFER_BUILD_SHARED)
   target_link_options(xfer PRIVATE -Wl,-z,max-page-size=16384)
 endif()
 
+if(XFER_ENABLE_INSTALL)
+  include(GNUInstallDirs)
+endif()
+
 if(XFER_BUILD_CLI)
   add_subdirectory(apps/cli)
 endif()
@@ -183,7 +187,6 @@ if(XFER_BUILD_TESTS)
 endif()
 
 if(XFER_ENABLE_INSTALL)
-  include(GNUInstallDirs)
   include(CMakePackageConfigHelpers)
   install(TARGETS xfer EXPORT xferTargets RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR} LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR} ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
   install(DIRECTORY "${PROJECT_SOURCE_DIR}/include/xfer" DESTINATION ${CMAKE_INSTALL_INCLUDEDIR} FILES_MATCHING PATTERN "*.h")
