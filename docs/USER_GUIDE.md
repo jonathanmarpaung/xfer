@@ -1,41 +1,61 @@
 # XFER User Guide
 
-Welcome! This guide explains how to send and receive files with XFER in plain English—no programming background needed.
+## Installation
 
-## Sending Files in 3 Steps
+Download the latest release for your platform from **GitHub Releases**:
+- **Windows (x64):** Extract `xfer-v1.1.0-windows-x64.zip` or download `xfer-gui-windows-x64.exe` / `xfer-cli-windows-x64.exe`. *(Requires Microsoft Edge WebView2 Runtime on Windows 10 for the GUI; preinstalled on Windows 11.)*
+- **Linux (x86_64):** Install `xfer-v1.1.0-linux-x86_64.deb` (`sudo apt install ./xfer-v1.1.0-linux-x86_64.deb`) or extract the `.tar.gz` archive. The GUI requires GTK 3 and WebKitGTK 4.1.
+- **Android (8.0+):** Install the `.apk` file (enable *Install unknown apps* if prompted).
 
-1. Open **XFER** on the receiving laptop, go to **Receive**, and click **Start Receiving**.
-2. Open **XFER** on the sending laptop, drop your files or folders into the **Send** area (or click **Select Files** / **Select Folders**).
-3. Click the receiver under **Nearby Devices** (or paste its `xfer://v1?...` URI), verify that the **6-digit code** matches on both screens, and watch the transfer finish.
+### Verify Your Download (Optional)
 
-## Understanding the Lock Modes
-
-- **In-Transit (Recommended, default):** Creates a locked tunnel between the two laptops so nobody else on the Wi-Fi can read filenames or data. Files arrive normal and ready to open.
-- **Vault / At-Rest (`.xferenc`):** Locks each file with your passphrase before it leaves your laptop. The receiver stores `.xferenc` files and cannot open them without the passphrase.
-- **None:** Fastest option when both laptops are connected directly via your own private hotspot (already protected by WPA2/WPA3).
-
-## Tip: Double Your Speed with a Direct Hotspot
-
-Wi-Fi sends and receives one hop at a time. Going `Laptop A -> Router -> Laptop B` cuts speed roughly in half. Turn on **Mobile Hotspot (5 GHz or 6 GHz)** on one laptop and connect the other laptop directly to it, placing them 0.5–2 meters apart.
-
-## Firewall Rules (One-Time Setup)
-
-If devices cannot see each other, allow **TCP 47911** (transfer) and **UDP 47910** (discovery):
-
-**Ubuntu / Debian (`ufw`):**
 ```bash
-sudo ufw allow 47910/udp
-sudo ufw allow 47911/tcp
+sha256sum -c SHA256SUMS.txt --ignore-missing
 ```
 
-**Windows (PowerShell as Administrator):**
-```powershell
-New-NetFirewallRule -DisplayName "XFER Transfer" -Direction Inbound -Protocol TCP -LocalPort 47911 -Action Allow
-New-NetFirewallRule -DisplayName "XFER Discovery" -Direction Inbound -Protocol UDP -LocalPort 47910 -Action Allow
+## Quick Start: Sending & Receiving
+
+Both devices must be on the **same local network** (Wi-Fi router, Ethernet LAN, or mobile hotspot).
+
+### Desktop GUI (`xfer-gui`) & Android App
+1. On the **receiving** device, open the **Receive** tab and click **Start Receiving**.
+   - Note the displayed `IP:47911` address and **QR Code** / pairing URI (`xfer://v1?...`).
+2. On the **sending** device, open the **Send** tab:
+   - Click **Add Files** or **Add Folder** to queue items. *(On Android, you can also pick files in your Gallery/File Manager and tap **Share → XFER**.)*
+   - Select the receiver from **Nearby Devices**, enter `IP:47911`, or paste/scan the **QR Code**.
+   - Click **Send Now**.
+3. **Verify pairing:**
+   - If you connected by IP or Nearby Devices, both screens display a **6-digit SAS code**. Confirm the codes match and tap **Match & Continue** (or **Reject** if they differ).
+   - If you scanned the QR Code (or pasted the `xfer://v1?...` URI), pairing is authenticated automatically.
+4. Wait for the transfer to finish. On Android, received files are saved to **`Downloads/XFER/`**.
+
+### Command Line (`xfer-cli`)
+```bash
+# Receiver
+xfer-cli recv ./incoming --qr
+
+# Sender (using IP)
+xfer-cli send ./video.mkv --to 192.168.1.25
+
+# Sender (using QR URI from receiver)
+xfer-cli send ./video.mkv --uri "xfer://v1?h=192.168.1.25&p=47911&k=...&t=..."
 ```
 
-## Frequently Asked Questions
+## Offline Encrypted Vault (`.xferenc`)
 
-- **What if Wi-Fi drops at 95%?** XFER keeps temporary staging files inside `.xfer_sessions/` and resumes from the last verified checkpoint when you restart the transfer.
-- **Why is receiving slightly slower than sending?** Antivirus scanners inspect incoming files in real time, and some SSDs slow down once their fast write cache fills up.
-- **Can I encrypt or decrypt `.xferenc` files offline?** Yes—use the **Vault** tab or `xfer-cli encrypt` / `xfer-cli decrypt`.
+To encrypt files before storing them on a USB drive or sending them over an untrusted channel, use the standalone **Vault**:
+- **CLI:**
+  ```bash
+  xfer-cli encrypt ./secrets ./secrets-vault
+  xfer-cli decrypt ./secrets-vault ./secrets-restored
+  ```
+- **Android:** Open the **Vault** tab, choose **Encrypt** or **Decrypt**, enter a passphrase, and pick a file. Output is saved to `Downloads/XFER/`.
+
+> **Important:** Passphrases are never stored. If you lose your passphrase, `.xferenc` files cannot be recovered.
+
+## Troubleshooting
+
+- **No nearby devices appear:** Make sure both devices are on the same Wi-Fi/hotspot (not isolated by guest Wi-Fi AP isolation) and allow UDP `47910` and TCP `47911` in your firewall. You can always connect directly using the receiver's `IP:47911` or QR Code.
+- **Connection blocked on Windows Firewall:** Allow `xfer-cli.exe` / `xfer-gui.exe` on **Private networks** when prompted.
+- **Transfer paused or interrupted:** Keep partial files and start the same transfer again with the same destination folder—XFER resumes from the last `.xferstate` checkpoint.
+- **`--crypto at-rest` returns "Not supported":** In v1.1.0, live transfer sessions support `transit` (default) and `none`. Encrypt files first using the standalone **Vault** (`xfer-cli encrypt` or the Android Vault tab).
