@@ -124,8 +124,6 @@ jobs:
           sha256sum * > SHA256SUMS.txt
           NOTES="Automated release for XFER ${REL_TAG}. Includes Windows x64, Linux x86_64, and Android APKs."
           if ls *android-debug.apk >/dev/null 2>&1; then
-            NOTES="${NOTES}
-
-Note: The Android APK is a debug build because release keystore secrets are not configured."
+            NOTES="${NOTES}\n\nNote: The Android APK is a debug build because release keystore secrets are not configured."
           fi
           gh release create "${REL_TAG}" * --title "XFER ${REL_TAG}" --notes "$(printf '%b' "$NOTES")"
