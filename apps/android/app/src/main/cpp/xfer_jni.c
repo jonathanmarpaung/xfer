@@ -137,9 +137,8 @@ static void jniSessionEventCb(const XferEvent *ev, void *ud) {
   }
   jpath = jniNewByteArray(env, (const uint8_t *)ev->path_utf8, strlen(ev->path_utf8));
   jsas = jniNewByteArray(env, (const uint8_t *)ev->sas_code, strlen(ev->sas_code));
-  (*env)->CallVoidMethod(env, wrap->cb_ref, g_mid_on_event,
-                         (jint)ev->type, (jint)ev->state, (jint)ev->status,
-                         (jint)ev->file_id, jpath, jsas);
+  (*env)->CallVoidMethod(env, wrap->cb_ref, g_mid_on_event, (jint)ev->type, (jint)ev->state,
+                         (jint)ev->status, (jint)ev->file_id, jpath, jsas);
   jniClearExc(env);
   (*env)->PopLocalFrame(env, NULL);
 }
@@ -177,8 +176,8 @@ static void jniVaultProgressCb(uint32_t fd, uint32_t ft, uint64_t bd, uint64_t b
   if (env == NULL) {
     return;
   }
-  (*env)->CallVoidMethod(env, ctx->cb_ref, g_mid_on_vault_progress,
-                         (jint)fd, (jint)ft, (jlong)bd, (jlong)bt);
+  (*env)->CallVoidMethod(env, ctx->cb_ref, g_mid_on_vault_progress, (jint)fd, (jint)ft, (jlong)bd,
+                         (jlong)bt);
   jniClearExc(env);
 }
 
@@ -227,7 +226,8 @@ JNIEXPORT void JNICALL JNI_OnUnload(JavaVM *vm, void *reserved) {
   g_jvm = NULL;
 }
 
-JNIEXPORT jstring JNICALL Java_dev_xfer_android_jni_XferNative_getVersion(JNIEnv *env, jobject thiz) {
+JNIEXPORT jstring JNICALL Java_dev_xfer_android_jni_XferNative_getVersion(JNIEnv *env,
+                                                                          jobject thiz) {
   char buf[32];
   uint32_t mj = 0u, mn = 0u, pt = 0u;
   (void)thiz;
@@ -236,19 +236,22 @@ JNIEXPORT jstring JNICALL Java_dev_xfer_android_jni_XferNative_getVersion(JNIEnv
   return (*env)->NewStringUTF(env, buf);
 }
 
-JNIEXPORT jstring JNICALL Java_dev_xfer_android_jni_XferNative_statusString(JNIEnv *env, jobject thiz, jint code) {
+JNIEXPORT jstring JNICALL Java_dev_xfer_android_jni_XferNative_statusString(JNIEnv *env,
+                                                                            jobject thiz,
+                                                                            jint code) {
   (void)thiz;
   return (*env)->NewStringUTF(env, xferStatusString((XferStatus)code));
 }
 
-JNIEXPORT jstring JNICALL Java_dev_xfer_android_jni_XferNative_statusHint(JNIEnv *env, jobject thiz, jint code) {
+JNIEXPORT jstring JNICALL Java_dev_xfer_android_jni_XferNative_statusHint(JNIEnv *env, jobject thiz,
+                                                                          jint code) {
   (void)thiz;
   return (*env)->NewStringUTF(env, xferStatusHint((XferStatus)code));
 }
 
 JNIEXPORT jbyteArray JNICALL Java_dev_xfer_android_jni_XferNative_uriEncode(
-    JNIEnv *env, jobject thiz, jbyteArray jhost, jint port,
-    jbyteArray jpk, jbyteArray jpsk, jbyteArray jname) {
+  JNIEnv *env, jobject thiz, jbyteArray jhost, jint port, jbyteArray jpk, jbyteArray jpsk,
+  jbyteArray jname) {
   char *host = NULL, *name = NULL;
   uint8_t *pk = NULL, *psk = NULL;
   size_t pk_l = 0u, psk_l = 0u, out_l = 0u;
@@ -259,13 +262,18 @@ JNIEXPORT jbyteArray JNICALL Java_dev_xfer_android_jni_XferNative_uriEncode(
   name = jniDupUtf8(env, jname, NULL);
   pk = jniDupBytes(env, jpk, &pk_l);
   psk = jniDupBytes(env, jpsk, &psk_l);
-  if (host != NULL && pk != NULL && psk != NULL && pk_l == 32u && psk_l == 16u &&
-      port > 0 && port <= 65535 &&
+  if (host != NULL && pk != NULL && psk != NULL && pk_l == 32u && psk_l == 16u && port > 0 &&
+      port <= 65535 &&
       xferUriEncode(uri, sizeof(uri), &out_l, host, (uint16_t)port, pk, psk, name) == XFER_OK) {
     res = jniNewByteArray(env, (const uint8_t *)uri, out_l);
   }
-  free(host); free(name); free(pk);
-  if (psk != NULL) { xferSecureZero(psk, psk_l); free(psk); }
+  free(host);
+  free(name);
+  free(pk);
+  if (psk != NULL) {
+    xferSecureZero(psk, psk_l);
+    free(psk);
+  }
   return res;
 }
 
@@ -279,8 +287,9 @@ static void hexEncode(char *out, const uint8_t *in, size_t len) {
   out[len * 2u] = '\0';
 }
 
-JNIEXPORT jbyteArray JNICALL Java_dev_xfer_android_jni_XferNative_uriDecode(
-    JNIEnv *env, jobject thiz, jbyteArray juri) {
+JNIEXPORT jbyteArray JNICALL Java_dev_xfer_android_jni_XferNative_uriDecode(JNIEnv *env,
+                                                                            jobject thiz,
+                                                                            jbyteArray juri) {
   char *uri = jniDupUtf8(env, juri, NULL);
   XferUriInfo info;
   char out[512], pkh[65], pskh[33];
@@ -290,8 +299,8 @@ JNIEXPORT jbyteArray JNICALL Java_dev_xfer_android_jni_XferNative_uriDecode(
   if (uri != NULL && xferUriDecode(&info, uri) == XFER_OK) {
     hexEncode(pkh, info.pubkey, 32u);
     hexEncode(pskh, info.qr_psk, 16u);
-    n = snprintf(out, sizeof(out), "%s\t%u\t%s\t%s\t%s",
-                 info.host, (unsigned)info.port, pkh, pskh, info.device_name);
+    n = snprintf(out, sizeof(out), "%s\t%u\t%s\t%s\t%s", info.host, (unsigned)info.port, pkh, pskh,
+                 info.device_name);
     if (n > 0 && (size_t)n < sizeof(out)) {
       res = jniNewByteArray(env, (const uint8_t *)out, (size_t)n);
     }
@@ -301,8 +310,10 @@ JNIEXPORT jbyteArray JNICALL Java_dev_xfer_android_jni_XferNative_uriDecode(
 }
 
 /* Discovery */
-JNIEXPORT jlong JNICALL Java_dev_xfer_android_jni_XferNative_discoveryCreate(
-    JNIEnv *env, jobject thiz, jint udp_port, jbyteArray jname) {
+JNIEXPORT jlong JNICALL Java_dev_xfer_android_jni_XferNative_discoveryCreate(JNIEnv *env,
+                                                                             jobject thiz,
+                                                                             jint udp_port,
+                                                                             jbyteArray jname) {
   XferDiscoveryConfig cfg;
   XferJniDiscovery *w = NULL;
   char *name = jniDupUtf8(env, jname, NULL);
@@ -321,37 +332,55 @@ JNIEXPORT jlong JNICALL Java_dev_xfer_android_jni_XferNative_discoveryCreate(
   return (jlong)(intptr_t)w;
 }
 
-JNIEXPORT jint JNICALL Java_dev_xfer_android_jni_XferNative_discoveryStart(JNIEnv *e, jobject t, jlong h) {
-  XferJniDiscovery *w = (XferJniDiscovery *)(intptr_t)h; (void)e; (void)t;
+JNIEXPORT jint JNICALL Java_dev_xfer_android_jni_XferNative_discoveryStart(JNIEnv *e, jobject t,
+                                                                           jlong h) {
+  XferJniDiscovery *w = (XferJniDiscovery *)(intptr_t)h;
+  (void)e;
+  (void)t;
   return w ? (jint)xferDiscoveryStart(w->disc) : (jint)XFER_ERR_INVALID_ARG;
 }
-JNIEXPORT jint JNICALL Java_dev_xfer_android_jni_XferNative_discoveryStop(JNIEnv *e, jobject t, jlong h) {
-  XferJniDiscovery *w = (XferJniDiscovery *)(intptr_t)h; (void)e; (void)t;
+JNIEXPORT jint JNICALL Java_dev_xfer_android_jni_XferNative_discoveryStop(JNIEnv *e, jobject t,
+                                                                          jlong h) {
+  XferJniDiscovery *w = (XferJniDiscovery *)(intptr_t)h;
+  (void)e;
+  (void)t;
   return w ? (jint)xferDiscoveryStop(w->disc) : (jint)XFER_ERR_INVALID_ARG;
 }
-JNIEXPORT jint JNICALL Java_dev_xfer_android_jni_XferNative_discoveryProbeNow(JNIEnv *e, jobject t, jlong h) {
-  XferJniDiscovery *w = (XferJniDiscovery *)(intptr_t)h; (void)e; (void)t;
+JNIEXPORT jint JNICALL Java_dev_xfer_android_jni_XferNative_discoveryProbeNow(JNIEnv *e, jobject t,
+                                                                              jlong h) {
+  XferJniDiscovery *w = (XferJniDiscovery *)(intptr_t)h;
+  (void)e;
+  (void)t;
   return w ? (jint)xferDiscoveryProbeNow(w->disc) : (jint)XFER_ERR_INVALID_ARG;
 }
 JNIEXPORT jint JNICALL Java_dev_xfer_android_jni_XferNative_discoverySetAnnounce(
-    JNIEnv *env, jobject t, jlong h, jboolean en, jint tcp_port, jbyteArray jname) {
+  JNIEnv *env, jobject t, jlong h, jboolean en, jint tcp_port, jbyteArray jname) {
   XferJniDiscovery *w = (XferJniDiscovery *)(intptr_t)h;
   char *name;
   jint rc;
   (void)t;
-  if (w == NULL) { return (jint)XFER_ERR_INVALID_ARG; }
+  if (w == NULL) {
+    return (jint)XFER_ERR_INVALID_ARG;
+  }
   name = jniDupUtf8(env, jname, NULL);
   rc = (jint)xferDiscoverySetAnnounce(w->disc, en != JNI_FALSE, (uint16_t)tcp_port, name);
   free(name);
   return rc;
 }
-JNIEXPORT void JNICALL Java_dev_xfer_android_jni_XferNative_discoveryDestroy(JNIEnv *e, jobject t, jlong h) {
-  XferJniDiscovery *w = (XferJniDiscovery *)(intptr_t)h; (void)e; (void)t;
-  if (w != NULL) { xferDiscoveryDestroy(w->disc); free(w); }
+JNIEXPORT void JNICALL Java_dev_xfer_android_jni_XferNative_discoveryDestroy(JNIEnv *e, jobject t,
+                                                                             jlong h) {
+  XferJniDiscovery *w = (XferJniDiscovery *)(intptr_t)h;
+  (void)e;
+  (void)t;
+  if (w != NULL) {
+    xferDiscoveryDestroy(w->disc);
+    free(w);
+  }
 }
 
-JNIEXPORT jobjectArray JNICALL Java_dev_xfer_android_jni_XferNative_discoverySnapshot(
-    JNIEnv *env, jobject t, jlong h) {
+JNIEXPORT jobjectArray JNICALL Java_dev_xfer_android_jni_XferNative_discoverySnapshot(JNIEnv *env,
+                                                                                      jobject t,
+                                                                                      jlong h) {
   XferJniDiscovery *w = (XferJniDiscovery *)(intptr_t)h;
   XferPeerInfo peers[64];
   size_t cnt = 0u, i, k;
@@ -363,10 +392,15 @@ JNIEXPORT jobjectArray JNICALL Java_dev_xfer_android_jni_XferNative_discoverySna
     return NULL;
   }
   cls_ba = (*env)->FindClass(env, "[B");
-  if (cls_ba == NULL) { jniClearExc(env); return NULL; }
+  if (cls_ba == NULL) {
+    jniClearExc(env);
+    return NULL;
+  }
   out = (*env)->NewObjectArray(env, (jsize)cnt, cls_ba, NULL);
   (*env)->DeleteLocalRef(env, cls_ba);
-  if (out == NULL) { return NULL; }
+  if (out == NULL) {
+    return NULL;
+  }
   for (i = 0u; i < cnt; ++i) {
     char nm[129], line[320];
     int n;
@@ -378,8 +412,8 @@ JNIEXPORT jobjectArray JNICALL Java_dev_xfer_android_jni_XferNative_discoverySna
     nm[k] = '\0';
     n = snprintf(line, sizeof(line), "%llu\t%s\t%u\t%u\t%u\t%s",
                  (unsigned long long)peers[i].instance_id, peers[i].ip_str,
-                 (unsigned)peers[i].tcp_port, (unsigned)peers[i].os_kind,
-                 (unsigned)peers[i].flags, nm);
+                 (unsigned)peers[i].tcp_port, (unsigned)peers[i].os_kind, (unsigned)peers[i].flags,
+                 nm);
     if (n > 0 && (size_t)n < sizeof(line)) {
       ba = jniNewByteArray(env, (const uint8_t *)line, (size_t)n);
       (*env)->SetObjectArrayElement(env, out, (jsize)i, ba);
@@ -391,10 +425,9 @@ JNIEXPORT jobjectArray JNICALL Java_dev_xfer_android_jni_XferNative_discoverySna
 
 /* Session */
 JNIEXPORT jlong JNICALL Java_dev_xfer_android_jni_XferNative_sessionCreateSender(
-    JNIEnv *env, jobject thiz, jbyteArray jhost, jint port, jbyteArray jname,
-    jobjectArray jrel_paths, jlongArray jsizes, jlongArray jmtimes, jbooleanArray jis_dirs,
-    jintArray jcfg, jlong rate_bps, jbyteArray jpk, jbyteArray jpsk,
-    jobject jopener, jobject jcb) {
+  JNIEnv *env, jobject thiz, jbyteArray jhost, jint port, jbyteArray jname, jobjectArray jrel_paths,
+  jlongArray jsizes, jlongArray jmtimes, jbooleanArray jis_dirs, jintArray jcfg, jlong rate_bps,
+  jbyteArray jpk, jbyteArray jpsk, jobject jopener, jobject jcb) {
   XferJniSession *w = NULL;
   XferConfig cfg;
   XferSourceEntry *entries = NULL;
@@ -411,13 +444,14 @@ JNIEXPORT jlong JNICALL Java_dev_xfer_android_jni_XferNative_sessionCreateSender
       jis_dirs == NULL || jcfg == NULL || jopener == NULL) {
     return 0;
   }
-  if ((*env)->GetArrayLength(env, jcfg) < 8) { return 0; }
+  if ((*env)->GetArrayLength(env, jcfg) < 8) {
+    return 0;
+  }
   (*env)->GetIntArrayRegion(env, jcfg, 0, 8, cvals);
   {
     jsize n = (*env)->GetArrayLength(env, jrel_paths);
     if (n <= 0 || (*env)->GetArrayLength(env, jsizes) != n ||
-        (*env)->GetArrayLength(env, jmtimes) != n ||
-        (*env)->GetArrayLength(env, jis_dirs) != n) {
+        (*env)->GetArrayLength(env, jmtimes) != n || (*env)->GetArrayLength(env, jis_dirs) != n) {
       return 0;
     }
     cnt = (size_t)n;
@@ -433,8 +467,8 @@ JNIEXPORT jlong JNICALL Java_dev_xfer_android_jni_XferNative_sessionCreateSender
   sizes = (*env)->GetLongArrayElements(env, jsizes, NULL);
   mtimes = (*env)->GetLongArrayElements(env, jmtimes, NULL);
   dirs = (*env)->GetBooleanArrayElements(env, jis_dirs, NULL);
-  if (w == NULL || entries == NULL || paths == NULL || host == NULL ||
-      sizes == NULL || mtimes == NULL || dirs == NULL) {
+  if (w == NULL || entries == NULL || paths == NULL || host == NULL || sizes == NULL ||
+      mtimes == NULL || dirs == NULL) {
     goto fail;
   }
 
@@ -442,7 +476,9 @@ JNIEXPORT jlong JNICALL Java_dev_xfer_android_jni_XferNative_sessionCreateSender
     jbyteArray el = (jbyteArray)(*env)->GetObjectArrayElement(env, jrel_paths, (jsize)i);
     paths[i] = jniDupUtf8(env, el, NULL);
     (*env)->DeleteLocalRef(env, el);
-    if (paths[i] == NULL) { goto fail; }
+    if (paths[i] == NULL) {
+      goto fail;
+    }
     entries[i].rel_path = paths[i];
     entries[i].file_size = (sizes[i] > 0) ? (uint64_t)sizes[i] : 0u;
     entries[i].mtime_ns = (int64_t)mtimes[i];
@@ -452,7 +488,9 @@ JNIEXPORT jlong JNICALL Java_dev_xfer_android_jni_XferNative_sessionCreateSender
 
   w->opener_ref = (*env)->NewGlobalRef(env, jopener);
   w->cb_ref = (jcb != NULL) ? (*env)->NewGlobalRef(env, jcb) : NULL;
-  if (w->opener_ref == NULL) { goto fail; }
+  if (w->opener_ref == NULL) {
+    goto fail;
+  }
 
   w->provider.struct_size = sizeof(XferSourceProvider);
   w->provider.entries = entries;
@@ -474,48 +512,81 @@ JNIEXPORT jlong JNICALL Java_dev_xfer_android_jni_XferNative_sessionCreateSender
   cfg.enable_lz4 = (cvals[5] != 0);
   cfg.enable_resume = (cvals[6] != 0);
   cfg.rate_limit_bps = (rate_bps > 0) ? (uint64_t)rate_bps : 0u;
-  if (pk != NULL && pk_l == 32u) { cfg.expected_peer_pubkey = pk; }
-  if (psk != NULL && psk_l == 16u) { cfg.qr_psk = psk; }
+  if (pk != NULL && pk_l == 32u) {
+    cfg.expected_peer_pubkey = pk;
+  }
+  if (psk != NULL && psk_l == 16u) {
+    cfg.qr_psk = psk;
+  }
   cfg.event_cb = jniSessionEventCb;
   cfg.event_user_data = w;
   cfg.source_provider = &w->provider;
 
-  if (xferSessionCreate(&w->sess, &cfg) != XFER_OK) { goto fail; }
+  if (xferSessionCreate(&w->sess, &cfg) != XFER_OK) {
+    goto fail;
+  }
   goto cleanup;
 
 fail:
   if (w != NULL) {
-    if (w->sess != NULL) { xferSessionDestroy(w->sess); }
-    if (w->cb_ref != NULL) { (*env)->DeleteGlobalRef(env, w->cb_ref); }
-    if (w->opener_ref != NULL) { (*env)->DeleteGlobalRef(env, w->opener_ref); }
+    if (w->sess != NULL) {
+      xferSessionDestroy(w->sess);
+    }
+    if (w->cb_ref != NULL) {
+      (*env)->DeleteGlobalRef(env, w->cb_ref);
+    }
+    if (w->opener_ref != NULL) {
+      (*env)->DeleteGlobalRef(env, w->opener_ref);
+    }
     free(w);
     w = NULL;
   }
 cleanup:
-  if (sizes != NULL) { (*env)->ReleaseLongArrayElements(env, jsizes, sizes, JNI_ABORT); }
-  if (mtimes != NULL) { (*env)->ReleaseLongArrayElements(env, jmtimes, mtimes, JNI_ABORT); }
-  if (dirs != NULL) { (*env)->ReleaseBooleanArrayElements(env, jis_dirs, dirs, JNI_ABORT); }
-  if (paths != NULL) { for (i = 0u; i < cnt; ++i) { free(paths[i]); } free(paths); }
-  free(entries); free(host); free(name); free(pk);
-  if (psk != NULL) { xferSecureZero(psk, psk_l); free(psk); }
+  if (sizes != NULL) {
+    (*env)->ReleaseLongArrayElements(env, jsizes, sizes, JNI_ABORT);
+  }
+  if (mtimes != NULL) {
+    (*env)->ReleaseLongArrayElements(env, jmtimes, mtimes, JNI_ABORT);
+  }
+  if (dirs != NULL) {
+    (*env)->ReleaseBooleanArrayElements(env, jis_dirs, dirs, JNI_ABORT);
+  }
+  if (paths != NULL) {
+    for (i = 0u; i < cnt; ++i) {
+      free(paths[i]);
+    }
+    free(paths);
+  }
+  free(entries);
+  free(host);
+  free(name);
+  free(pk);
+  if (psk != NULL) {
+    xferSecureZero(psk, psk_l);
+    free(psk);
+  }
   return (jlong)(intptr_t)w;
 }
 
 JNIEXPORT jlong JNICALL Java_dev_xfer_android_jni_XferNative_sessionCreateReceiver(
-    JNIEnv *env, jobject thiz, jbyteArray jbind, jint port, jbyteArray jdest,
-    jbyteArray jname, jintArray jcfg, jobject jcb) {
+  JNIEnv *env, jobject thiz, jbyteArray jbind, jint port, jbyteArray jdest, jbyteArray jname,
+  jintArray jcfg, jobject jcb) {
   XferJniSession *w = NULL;
   XferConfig cfg;
   char *bind_ip = NULL, *dest = NULL, *name = NULL;
   jint cvals[7] = {0};
   (void)thiz;
-  if (jdest == NULL || jcfg == NULL || (*env)->GetArrayLength(env, jcfg) < 7) { return 0; }
+  if (jdest == NULL || jcfg == NULL || (*env)->GetArrayLength(env, jcfg) < 7) {
+    return 0;
+  }
   (*env)->GetIntArrayRegion(env, jcfg, 0, 7, cvals);
   bind_ip = jniDupUtf8(env, jbind, NULL);
   dest = jniDupUtf8(env, jdest, NULL);
   name = jniDupUtf8(env, jname, NULL);
   w = (XferJniSession *)calloc(1u, sizeof(*w));
-  if (w == NULL || dest == NULL) { goto fail; }
+  if (w == NULL || dest == NULL) {
+    goto fail;
+  }
   w->cb_ref = (jcb != NULL) ? (*env)->NewGlobalRef(env, jcb) : NULL;
 
   xferConfigInitDefault(&cfg);
@@ -534,89 +605,165 @@ JNIEXPORT jlong JNICALL Java_dev_xfer_android_jni_XferNative_sessionCreateReceiv
   cfg.event_cb = jniSessionEventCb;
   cfg.event_user_data = w;
 
-  if (xferSessionCreate(&w->sess, &cfg) != XFER_OK) { goto fail; }
+  if (xferSessionCreate(&w->sess, &cfg) != XFER_OK) {
+    goto fail;
+  }
   goto cleanup;
 
 fail:
   if (w != NULL) {
-    if (w->sess != NULL) { xferSessionDestroy(w->sess); }
-    if (w->cb_ref != NULL) { (*env)->DeleteGlobalRef(env, w->cb_ref); }
+    if (w->sess != NULL) {
+      xferSessionDestroy(w->sess);
+    }
+    if (w->cb_ref != NULL) {
+      (*env)->DeleteGlobalRef(env, w->cb_ref);
+    }
     free(w);
     w = NULL;
   }
 cleanup:
-  free(bind_ip); free(dest); free(name);
+  free(bind_ip);
+  free(dest);
+  free(name);
   return (jlong)(intptr_t)w;
 }
 
-JNIEXPORT jint JNICALL Java_dev_xfer_android_jni_XferNative_sessionStart(JNIEnv *e, jobject t, jlong h) {
-  XferJniSession *w = (XferJniSession *)(intptr_t)h; (void)e; (void)t;
+JNIEXPORT jint JNICALL Java_dev_xfer_android_jni_XferNative_sessionStart(JNIEnv *e, jobject t,
+                                                                         jlong h) {
+  XferJniSession *w = (XferJniSession *)(intptr_t)h;
+  (void)e;
+  (void)t;
   return w ? (jint)xferSessionStart(w->sess) : (jint)XFER_ERR_INVALID_ARG;
 }
-JNIEXPORT jint JNICALL Java_dev_xfer_android_jni_XferNative_sessionPause(JNIEnv *e, jobject t, jlong h) {
-  XferJniSession *w = (XferJniSession *)(intptr_t)h; (void)e; (void)t;
+JNIEXPORT jint JNICALL Java_dev_xfer_android_jni_XferNative_sessionPause(JNIEnv *e, jobject t,
+                                                                         jlong h) {
+  XferJniSession *w = (XferJniSession *)(intptr_t)h;
+  (void)e;
+  (void)t;
   return w ? (jint)xferSessionPause(w->sess) : (jint)XFER_ERR_INVALID_ARG;
 }
-JNIEXPORT jint JNICALL Java_dev_xfer_android_jni_XferNative_sessionResume(JNIEnv *e, jobject t, jlong h) {
-  XferJniSession *w = (XferJniSession *)(intptr_t)h; (void)e; (void)t;
+JNIEXPORT jint JNICALL Java_dev_xfer_android_jni_XferNative_sessionResume(JNIEnv *e, jobject t,
+                                                                          jlong h) {
+  XferJniSession *w = (XferJniSession *)(intptr_t)h;
+  (void)e;
+  (void)t;
   return w ? (jint)xferSessionResume(w->sess) : (jint)XFER_ERR_INVALID_ARG;
 }
-JNIEXPORT jint JNICALL Java_dev_xfer_android_jni_XferNative_sessionCancel(JNIEnv *e, jobject t, jlong h, jboolean kp) {
-  XferJniSession *w = (XferJniSession *)(intptr_t)h; (void)e; (void)t;
+JNIEXPORT jint JNICALL Java_dev_xfer_android_jni_XferNative_sessionCancel(JNIEnv *e, jobject t,
+                                                                          jlong h, jboolean kp) {
+  XferJniSession *w = (XferJniSession *)(intptr_t)h;
+  (void)e;
+  (void)t;
   return w ? (jint)xferSessionCancel(w->sess, kp != JNI_FALSE) : (jint)XFER_ERR_INVALID_ARG;
 }
-JNIEXPORT jint JNICALL Java_dev_xfer_android_jni_XferNative_sessionConfirmAuth(JNIEnv *e, jobject t, jlong h, jboolean acc) {
-  XferJniSession *w = (XferJniSession *)(intptr_t)h; (void)e; (void)t;
+JNIEXPORT jint JNICALL Java_dev_xfer_android_jni_XferNative_sessionConfirmAuth(JNIEnv *e, jobject t,
+                                                                               jlong h,
+                                                                               jboolean acc) {
+  XferJniSession *w = (XferJniSession *)(intptr_t)h;
+  (void)e;
+  (void)t;
   return w ? (jint)xferSessionConfirmAuth(w->sess, acc != JNI_FALSE) : (jint)XFER_ERR_INVALID_ARG;
 }
-JNIEXPORT jint JNICALL Java_dev_xfer_android_jni_XferNative_sessionSetRateLimit(JNIEnv *e, jobject t, jlong h, jlong bps) {
-  XferJniSession *w = (XferJniSession *)(intptr_t)h; (void)e; (void)t;
-  return w ? (jint)xferSessionSetRateLimit(w->sess, bps > 0 ? (uint64_t)bps : 0u) : (jint)XFER_ERR_INVALID_ARG;
+JNIEXPORT jint JNICALL Java_dev_xfer_android_jni_XferNative_sessionSetRateLimit(JNIEnv *e,
+                                                                                jobject t, jlong h,
+                                                                                jlong bps) {
+  XferJniSession *w = (XferJniSession *)(intptr_t)h;
+  (void)e;
+  (void)t;
+  return w ? (jint)xferSessionSetRateLimit(w->sess, bps > 0 ? (uint64_t)bps : 0u)
+           : (jint)XFER_ERR_INVALID_ARG;
 }
-JNIEXPORT jint JNICALL Java_dev_xfer_android_jni_XferNative_sessionGetBoundPort(JNIEnv *e, jobject t, jlong h) {
-  XferJniSession *w = (XferJniSession *)(intptr_t)h; uint16_t p = 0u; (void)e; (void)t;
-  if (w == NULL || xferSessionGetBoundPort(w->sess, &p) != XFER_OK) { return 0; }
+JNIEXPORT jint JNICALL Java_dev_xfer_android_jni_XferNative_sessionGetBoundPort(JNIEnv *e,
+                                                                                jobject t,
+                                                                                jlong h) {
+  XferJniSession *w = (XferJniSession *)(intptr_t)h;
+  uint16_t p = 0u;
+  (void)e;
+  (void)t;
+  if (w == NULL || xferSessionGetBoundPort(w->sess, &p) != XFER_OK) {
+    return 0;
+  }
   return (jint)p;
 }
-JNIEXPORT jbyteArray JNICALL Java_dev_xfer_android_jni_XferNative_sessionGetPairingInfo(JNIEnv *env, jobject t, jlong h) {
-  XferJniSession *w = (XferJniSession *)(intptr_t)h; uint8_t buf[48]; (void)t;
-  if (w == NULL || xferSessionGetLocalPairingInfo(w->sess, buf, buf + 32) != XFER_OK) { return NULL; }
-  { jbyteArray out = jniNewByteArray(env, buf, 48u); xferSecureZero(buf, sizeof(buf)); return out; }
+JNIEXPORT jbyteArray JNICALL Java_dev_xfer_android_jni_XferNative_sessionGetPairingInfo(JNIEnv *env,
+                                                                                        jobject t,
+                                                                                        jlong h) {
+  XferJniSession *w = (XferJniSession *)(intptr_t)h;
+  uint8_t buf[48];
+  (void)t;
+  if (w == NULL || xferSessionGetLocalPairingInfo(w->sess, buf, buf + 32) != XFER_OK) {
+    return NULL;
+  }
+  {
+    jbyteArray out = jniNewByteArray(env, buf, 48u);
+    xferSecureZero(buf, sizeof(buf));
+    return out;
+  }
 }
-JNIEXPORT jboolean JNICALL Java_dev_xfer_android_jni_XferNative_sessionGetStats(
-    JNIEnv *env, jobject t, jlong h, jlongArray jout) {
+JNIEXPORT jboolean JNICALL Java_dev_xfer_android_jni_XferNative_sessionGetStats(JNIEnv *env,
+                                                                                jobject t, jlong h,
+                                                                                jlongArray jout) {
   XferJniSession *w = (XferJniSession *)(intptr_t)h;
   XferStats st;
   jlong v[16];
   (void)t;
-  if (w == NULL || jout == NULL || (*env)->GetArrayLength(env, jout) < 16) { return JNI_FALSE; }
-  if (xferSessionGetStats(w->sess, &st) != XFER_OK) { return JNI_FALSE; }
-  v[0] = (jlong)st.state; v[1] = (jlong)st.last_error;
-  v[2] = (jlong)st.total_bytes; v[3] = (jlong)st.wire_bytes_done; v[4] = (jlong)st.disk_bytes_done;
-  v[5] = (jlong)st.total_files; v[6] = (jlong)st.files_done; v[7] = (jlong)st.files_skipped;
-  v[8] = (jlong)st.net_bps; v[9] = (jlong)st.disk_bps; v[10] = (jlong)st.eta_seconds; v[11] = (jlong)st.elapsed_ms;
-  v[12] = (jlong)(st.pool_used_large + st.pool_used_small); v[13] = (jlong)st.pool_total;
-  v[14] = (jlong)st.active_channels; v[15] = (jlong)((st.sas_valid ? 1 : 0) | (st.is_encrypted ? 2 : 0));
+  if (w == NULL || jout == NULL || (*env)->GetArrayLength(env, jout) < 16) {
+    return JNI_FALSE;
+  }
+  if (xferSessionGetStats(w->sess, &st) != XFER_OK) {
+    return JNI_FALSE;
+  }
+  v[0] = (jlong)st.state;
+  v[1] = (jlong)st.last_error;
+  v[2] = (jlong)st.total_bytes;
+  v[3] = (jlong)st.wire_bytes_done;
+  v[4] = (jlong)st.disk_bytes_done;
+  v[5] = (jlong)st.total_files;
+  v[6] = (jlong)st.files_done;
+  v[7] = (jlong)st.files_skipped;
+  v[8] = (jlong)st.net_bps;
+  v[9] = (jlong)st.disk_bps;
+  v[10] = (jlong)st.eta_seconds;
+  v[11] = (jlong)st.elapsed_ms;
+  v[12] = (jlong)(st.pool_used_large + st.pool_used_small);
+  v[13] = (jlong)st.pool_total;
+  v[14] = (jlong)st.active_channels;
+  v[15] = (jlong)((st.sas_valid ? 1 : 0) | (st.is_encrypted ? 2 : 0));
   (*env)->SetLongArrayRegion(env, jout, 0, 16, v);
   return JNI_TRUE;
 }
-JNIEXPORT jstring JNICALL Java_dev_xfer_android_jni_XferNative_sessionGetSas(JNIEnv *env, jobject t, jlong h) {
-  XferJniSession *w = (XferJniSession *)(intptr_t)h; XferStats st; (void)t;
-  if (w == NULL || xferSessionGetStats(w->sess, &st) != XFER_OK || !st.sas_valid) { return NULL; }
+JNIEXPORT jstring JNICALL Java_dev_xfer_android_jni_XferNative_sessionGetSas(JNIEnv *env, jobject t,
+                                                                             jlong h) {
+  XferJniSession *w = (XferJniSession *)(intptr_t)h;
+  XferStats st;
+  (void)t;
+  if (w == NULL || xferSessionGetStats(w->sess, &st) != XFER_OK || !st.sas_valid) {
+    return NULL;
+  }
   return (*env)->NewStringUTF(env, st.sas_code);
 }
-JNIEXPORT void JNICALL Java_dev_xfer_android_jni_XferNative_sessionDestroy(JNIEnv *env, jobject t, jlong h) {
-  XferJniSession *w = (XferJniSession *)(intptr_t)h; (void)t;
-  if (w == NULL) { return; }
+JNIEXPORT void JNICALL Java_dev_xfer_android_jni_XferNative_sessionDestroy(JNIEnv *env, jobject t,
+                                                                           jlong h) {
+  XferJniSession *w = (XferJniSession *)(intptr_t)h;
+  (void)t;
+  if (w == NULL) {
+    return;
+  }
   xferSessionDestroy(w->sess);
-  if (w->cb_ref != NULL) { (*env)->DeleteGlobalRef(env, w->cb_ref); }
-  if (w->opener_ref != NULL) { (*env)->DeleteGlobalRef(env, w->opener_ref); }
+  if (w->cb_ref != NULL) {
+    (*env)->DeleteGlobalRef(env, w->cb_ref);
+  }
+  if (w->opener_ref != NULL) {
+    (*env)->DeleteGlobalRef(env, w->opener_ref);
+  }
   free(w);
 }
 
-JNIEXPORT jint JNICALL Java_dev_xfer_android_jni_XferNative_vaultRun(
-    JNIEnv *env, jobject t, jint mode, jbyteArray jsrc, jbyteArray jdst,
-    jbyteArray jpass, jobject jprog) {
+JNIEXPORT jint JNICALL Java_dev_xfer_android_jni_XferNative_vaultRun(JNIEnv *env, jobject t,
+                                                                     jint mode, jbyteArray jsrc,
+                                                                     jbyteArray jdst,
+                                                                     jbyteArray jpass,
+                                                                     jobject jprog) {
   char *src = jniDupUtf8(env, jsrc, NULL);
   char *dst = jniDupUtf8(env, jdst, NULL);
   size_t pass_l = 0u;
@@ -633,9 +780,15 @@ JNIEXPORT jint JNICALL Java_dev_xfer_android_jni_XferNative_vaultRun(
       opts.progress_user_data = &ctx;
     }
     st = xferVaultRun((XferVaultMode)mode, src, dst, pass, pass_l, &opts);
-    if (ctx.cb_ref != NULL) { (*env)->DeleteGlobalRef(env, ctx.cb_ref); }
+    if (ctx.cb_ref != NULL) {
+      (*env)->DeleteGlobalRef(env, ctx.cb_ref);
+    }
   }
-  free(src); free(dst);
-  if (pass != NULL) { xferSecureZero(pass, pass_l); free(pass); }
+  free(src);
+  free(dst);
+  if (pass != NULL) {
+    xferSecureZero(pass, pass_l);
+    free(pass);
+  }
   return (jint)st;
 }

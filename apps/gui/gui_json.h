@@ -4,7 +4,11 @@
 #include <stddef.h>
 #include <stdint.h>
 #define XFER_GUI_JSON_MAX_DEPTH 8u
-typedef struct { char *buf; size_t cap, len; bool overflow; } GuiJsonBuf;
+typedef struct {
+  char *buf;
+  size_t cap, len;
+  bool overflow;
+} GuiJsonBuf;
 void guiJsonInit(GuiJsonBuf *jb, char *b, size_t c);
 void guiJsonRaw(GuiJsonBuf *jb, const char *s);
 void guiJsonStr(GuiJsonBuf *jb, const char *s);

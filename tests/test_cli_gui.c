@@ -1,12 +1,12 @@
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-#include <utest.h>
-
 #include "cli_internal.h"
 #include "gui_config.h"
 #include "gui_json.h"
 #include "gui_qr.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <utest.h>
 
 UTEST(cli_gui, checks) {
   const char *td = getenv("TEMP");
@@ -18,8 +18,12 @@ UTEST(cli_gui, checks) {
   char san[64], buf[256], out[64], svg[32768];
   GuiJsonBuf jb;
   GuiConfig c, c2;
-  if (td == NULL || td[0] == '\0') { td = getenv("TMPDIR"); }
-  if (td == NULL || td[0] == '\0') { td = "/tmp"; }
+  if (td == NULL || td[0] == '\0') {
+    td = getenv("TMPDIR");
+  }
+  if (td == NULL || td[0] == '\0') {
+    td = "/tmp";
+  }
   (void)snprintf(cfgp, sizeof(cfgp), "%s/xg.ini", td);
   ASSERT_EQ(cliParseArgs(&o, 6, a1), 0);
   ASSERT_STREQ(o.pos_args[0], "-w.txt");

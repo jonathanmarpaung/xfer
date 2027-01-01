@@ -1,8 +1,10 @@
 #ifndef XFER_INTERNAL_RATE_LIMIT_H
 #define XFER_INTERNAL_RATE_LIMIT_H
-#include <stdint.h>
 #include "pal.h"
+
 #include "xfer/status.h"
+
+#include <stdint.h>
 typedef struct XferRateLimiter XferRateLimiter;
 XferStatus xferRateCreate(XferRateLimiter **o, uint64_t bps);
 void xferRateDestroy(XferRateLimiter *rl);

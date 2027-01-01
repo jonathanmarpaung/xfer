@@ -1,9 +1,10 @@
 #ifndef XFER_INTERNAL_PAL_H
 #define XFER_INTERNAL_PAL_H
+#include "xfer/status.h"
+
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
-#include "xfer/status.h"
 typedef struct XferPalThread XferPalThread;
 typedef struct XferPalMutex XferPalMutex;
 typedef struct XferPalCond XferPalCond;
@@ -15,12 +16,30 @@ typedef struct XferPalDirCache XferPalDirCache;
 typedef struct XferPalSleepToken XferPalSleepToken;
 typedef int (*XferPalThreadFn)(void *arg);
 typedef enum {
-  XFER_OPEN_READ=(1u<<0), XFER_OPEN_WRITE=(1u<<1), XFER_OPEN_CREATE=(1u<<2), XFER_OPEN_TRUNC=(1u<<3),
-  XFER_OPEN_CONCURRENT=(1u<<4), XFER_OPEN_SEQUENTIAL=(1u<<5), XFER_OPEN_DIRECT=(1u<<6),
-  XFER_OPEN_SHARE_READ_ONLY=(1u<<7), XFER_OPEN_NO_FOLLOW=(1u<<8), XFER_OPEN_PRIVATE_MODE=(1u<<9)
+  XFER_OPEN_READ = (1u << 0),
+  XFER_OPEN_WRITE = (1u << 1),
+  XFER_OPEN_CREATE = (1u << 2),
+  XFER_OPEN_TRUNC = (1u << 3),
+  XFER_OPEN_CONCURRENT = (1u << 4),
+  XFER_OPEN_SEQUENTIAL = (1u << 5),
+  XFER_OPEN_DIRECT = (1u << 6),
+  XFER_OPEN_SHARE_READ_ONLY = (1u << 7),
+  XFER_OPEN_NO_FOLLOW = (1u << 8),
+  XFER_OPEN_PRIVATE_MODE = (1u << 9)
 } XferOpenFlags;
-typedef struct { uint64_t file_size; int64_t mtime_ns; uint32_t sector_size; uint16_t mode_flags; bool is_dir, is_symlink, is_regular; } XferPalFileStat;
-typedef struct { char name[256]; bool is_dir, is_symlink, is_regular; uint64_t file_size; int64_t mtime_ns; } XferPalDirEntry;
+typedef struct {
+  uint64_t file_size;
+  int64_t mtime_ns;
+  uint32_t sector_size;
+  uint16_t mode_flags;
+  bool is_dir, is_symlink, is_regular;
+} XferPalFileStat;
+typedef struct {
+  char name[256];
+  bool is_dir, is_symlink, is_regular;
+  uint64_t file_size;
+  int64_t mtime_ns;
+} XferPalDirEntry;
 XferStatus xferPalInit(void);
 void xferPalShutdown(void);
 uint64_t xferPalMonoNs(void);
@@ -52,8 +71,10 @@ XferStatus xferPalFileWrapFd(XferPalFile **of, int fd, uint32_t fl);
 void xferPalFileClose(XferPalFile *f);
 XferStatus xferPalIoCtxCreate(XferPalIoCtx **oc);
 void xferPalIoCtxDestroy(XferPalIoCtx *c);
-XferStatus xferPalFilePread(XferPalFile *f, size_t *or_, uint8_t *ob, size_t len, uint64_t off, XferPalIoCtx *ic);
-XferStatus xferPalFilePwrite(XferPalFile *f, size_t *ow, const uint8_t *ib, size_t len, uint64_t off, XferPalIoCtx *ic);
+XferStatus xferPalFilePread(XferPalFile *f, size_t *or_, uint8_t *ob, size_t len, uint64_t off,
+                            XferPalIoCtx *ic);
+XferStatus xferPalFilePwrite(XferPalFile *f, size_t *ow, const uint8_t *ib, size_t len,
+                             uint64_t off, XferPalIoCtx *ic);
 XferStatus xferPalFileStatHandle(XferPalFile *f, XferPalFileStat *o);
 XferStatus xferPalPathStat(const char *p, bool flw, XferPalFileStat *o);
 XferStatus xferPalFilePrealloc(XferPalFile *f, uint64_t sz, bool sp);
@@ -75,5 +96,6 @@ XferStatus xferPalDirScanNext(XferPalDirScan *s, XferPalDirEntry *e, bool *done)
 void xferPalDirScanClose(XferPalDirScan *s);
 XferStatus xferPalDirCacheCreate(XferPalDirCache **oc, size_t me);
 void xferPalDirCacheDestroy(XferPalDirCache *c);
-XferStatus xferPalDirCacheOpenFile(XferPalDirCache *c, const char *d, const char *l, uint32_t fl, XferPalFile **of);
+XferStatus xferPalDirCacheOpenFile(XferPalDirCache *c, const char *d, const char *l, uint32_t fl,
+                                   XferPalFile **of);
 #endif
