@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=XFER
+GenericName=LAN File Transfer
+Comment=High-speed, encrypted local network file transfer
+Exec=xfer-gui
+Icon=xfer
+Terminal=false
+Categories=Network;FileTransfer;Utility;
+Keywords=file;transfer;lan;wifi;share;encrypt;

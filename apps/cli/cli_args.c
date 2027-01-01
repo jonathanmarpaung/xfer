@@ -1,0 +1,68 @@
+#include "cli_internal.h"
+#include <stdio.h>
+#include <string.h>
+static bool pSz(const char *s, uint64_t *o) {
+  uint64_t v=0,m=1; size_t i=0,l=s?strlen(s):0; if (!l) { return false; }
+  while (i<l&&s[i]>='0'&&s[i]<='9') { uint64_t d=(uint64_t)(s[i]-'0'); if (v>(UINT64_MAX-d)/10u) { return false; } v=v*10u+d; i++; }
+  if (!i) { return false; }
+  if (i<l) { char u=s[i]; if (i+1!=l) { return false; } if (u=='K'||u=='k') { m=1024; } else if (u=='M'||u=='m') { m=1048576; } else if (u=='G'||u=='g') { m=1073741824; } else { return false; } }
+  if (v>UINT64_MAX/m) { return false; } *o=v*m; return true;
+}
+void cliPrintHelp(void) {
+  printf("XFER - High-speed, bounded-memory, encrypted LAN file transfer\n\n"
+         "Usage: xfer-cli <send|recv|discover|encrypt|decrypt|version> [options] [args...]\n\n"
+         "Options: --to HOST[:PORT], --uri URI, --port P, --bind IP, --qr, --ascii,\n"
+         "  --crypto transit|at-rest|none, --passphrase-file FILE, --rate SIZE,\n"
+         "  --slab SIZE, --pool SIZE, --channels 1..8, --no-lz4, --no-resume,\n"
+         "  --fast-tcp, --conflict rename|overwrite|skip, --on-error fail|skip,\n"
+         "  --yes-sas, --timeout SEC, --watch, --json, --quiet\n\n"
+         "Examples:\n"
+         "  xfer-cli recv ./incoming --qr\n"
+         "  xfer-cli send ./project --to 192.168.137.1\n"
+         "  xfer-cli send ./movie.mkv --to 10.42.0.1 --rate 50M\n"
+         "  xfer-cli encrypt ./backup.zip ./backup.zip.xferenc\n"
+         "  xfer-cli discover --timeout 3\n");
+}
+int cliParseArgs(CliOpts *o, int argc, char **argv) {
+  int i; bool po=false; memset(o,0,sizeof(*o));
+  o->port=47911u; o->crypto=XFER_CRYPTO_TRANSIT; o->pair=XFER_PAIR_SAS; o->slab_size=XFER_SLAB_DEFAULT_BYTES;
+  o->pool_bytes=XFER_POOL_DEFAULT_BYTES; o->discover_timeout_sec=3; o->enable_lz4=true; o->enable_resume=true;
+  if (argc<2) { o->cmd=CLI_CMD_HELP; return 0; }
+  if (!strcmp(argv[1],"send")) { o->cmd=CLI_CMD_SEND; } else if (!strcmp(argv[1],"recv")) { o->cmd=CLI_CMD_RECV; }
+  else if (!strcmp(argv[1],"discover")) { o->cmd=CLI_CMD_DISCOVER; } else if (!strcmp(argv[1],"encrypt")) { o->cmd=CLI_CMD_ENCRYPT; }
+  else if (!strcmp(argv[1],"decrypt")) { o->cmd=CLI_CMD_DECRYPT; } else if (!strcmp(argv[1],"version")||!strcmp(argv[1],"--version")) { o->cmd=CLI_CMD_VERSION; }
+  else if (!strcmp(argv[1],"help")||!strcmp(argv[1],"--help")||!strcmp(argv[1],"-h")) { o->cmd=CLI_CMD_HELP; }
+  else { (void)fprintf(stderr,"Error: unknown command '%s'.\n",argv[1]); return 2; }
+  for (i=2;i<argc;++i) {
+    const char *a=argv[i],*val=NULL; char k[64];
+    if (!po&&!strcmp(a,"--")) { po=true; continue; }
+    if (!po&&a[0]=='-'&&a[1]) {
+      const char *eq=strchr(a,'='); size_t kl=eq?(size_t)(eq-a):strlen(a);
+      if (kl>=64) { return 2; } memcpy(k,a,kl); k[kl]='\0'; if (eq) { val=eq+1; }
+      if (!strcmp(k,"--help")||!strcmp(k,"-h")) { o->cmd=CLI_CMD_HELP; return 0; }
+      else if (!strcmp(k,"--qr")) { o->show_qr=true; } else if (!strcmp(k,"--ascii")) { o->ascii_qr=true; }
+      else if (!strcmp(k,"--yes-sas")) { o->yes_sas=true; } else if (!strcmp(k,"--no-lz4")) { o->enable_lz4=false; }
+      else if (!strcmp(k,"--no-resume")) { o->enable_resume=false; } else if (!strcmp(k,"--fast-tcp")) { o->integrity=1; }
+      else if (!strcmp(k,"--json")) { o->json_out=true; } else if (!strcmp(k,"--quiet")) { o->quiet=true; }
+      else if (!strcmp(k,"--watch")) { o->watch=true; }
+      else if (!strcmp(k,"--passphrase")) { (void)fprintf(stderr,"Error: --passphrase is disabled for security.\n"); return 2; }
+      else {
+        uint64_t num=0; if (!val) { if (i+1>=argc) { return 2; } val=argv[++i]; }
+        if (!strcmp(k,"--to")) { o->to_addr=val; } else if (!strcmp(k,"--uri")) { o->uri=val; o->pair=XFER_PAIR_QR; }
+        else if (!strcmp(k,"--bind")) { o->bind_ip=val; } else if (!strcmp(k,"--passphrase-file")) { o->pass_file=val; }
+        else if (!strcmp(k,"--port")) { if (!pSz(val,&num)||num>65535u) { return 2; } o->port=(uint16_t)num; }
+        else if (!strcmp(k,"--slab")) { if (!pSz(val,&num)||!num||(num&(num-1))||num<XFER_SLAB_MIN_BYTES||num>XFER_SLAB_MAX_BYTES) { return 2; } o->slab_size=(uint32_t)num; }
+        else if (!strcmp(k,"--pool")) { if (!pSz(val,&num)||num<1048576u) { return 2; } o->pool_bytes=(size_t)num; }
+        else if (!strcmp(k,"--channels")) { if (!pSz(val,&num)||num<1||num>8) { return 2; } o->channels=(uint16_t)num; }
+        else if (!strcmp(k,"--rate")) { if (!pSz(val,&num)) { return 2; } o->rate_bps=num; }
+        else if (!strcmp(k,"--timeout")) { if (!pSz(val,&num)||num>3600u) { return 2; } o->discover_timeout_sec=(uint32_t)num; }
+        else if (!strcmp(k,"--crypto")) { if (!strcmp(val,"transit")) { o->crypto=1; } else if (!strcmp(val,"at-rest")) { o->crypto=2; } else if (!strcmp(val,"none")) { o->crypto=0; } else { return 2; } }
+        else if (!strcmp(k,"--conflict")) { if (!strcmp(val,"rename")) { o->conflict=0; } else if (!strcmp(val,"overwrite")) { o->conflict=1; } else if (!strcmp(val,"skip")) { o->conflict=2; } else { return 2; } }
+        else if (!strcmp(k,"--on-error")) { if (!strcmp(val,"fail")) { o->err_policy=0; } else if (!strcmp(val,"skip")) { o->err_policy=1; } else { return 2; } }
+        else { return 2; }
+      }
+    } else { if (o->pos_count>=64) { return 2; } o->pos_args[o->pos_count++]=a; }
+  }
+  if (o->integrity==1&&(o->crypto||o->enable_lz4)) { (void)fprintf(stderr,"Error: --fast-tcp requires --crypto none and --no-lz4.\n"); return 2; }
+  return 0;
+}

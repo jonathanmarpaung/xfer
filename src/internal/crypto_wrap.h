@@ -1,0 +1,6 @@
+#ifndef XFER_INTERNAL_CRYPTO_WRAP_H
+#define XFER_INTERNAL_CRYPTO_WRAP_H
+#include "crypto_hook.h"
+#define XFER_NONCE_DOMAIN_CONTROL 0x01u
+#define XFER_NONCE_DOMAIN_DATA 0x02u
+#endif

@@ -1,0 +1,7 @@
+#ifndef XFER_TRANSPORT_TCP_COMMON_H
+#define XFER_TRANSPORT_TCP_COMMON_H
+#include "transport_dal.h"
+#define XFER_TCP_KEEPIDLE_SEC 10
+#define XFER_TCP_KEEPINTVL_SEC 3
+#define XFER_TCP_KEEPCNT 3
+#endif

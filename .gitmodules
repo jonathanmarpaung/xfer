@@ -1,0 +1,33 @@
+[submodule "third_party/utest"]
+  path = third_party/utest
+  url = https://github.com/sheredom/utest.h.git
+
+[submodule "third_party/xxHash"]
+  path = third_party/xxHash
+  url = https://github.com/Cyan4973/xxHash.git
+  branch = v0.8.2
+
+[submodule "third_party/lz4"]
+  path = third_party/lz4
+  url = https://github.com/lz4/lz4.git
+  branch = v1.10.0
+
+[submodule "third_party/monocypher"]
+  path = third_party/monocypher
+  url = https://github.com/LoupVaillant/Monocypher.git
+  branch = 4.0.2
+
+[submodule "third_party/qrcodegen"]
+  path = third_party/qrcodegen
+  url = https://github.com/nayuki/QR-Code-generator.git
+  branch = v1.8.0
+
+[submodule "third_party/webview"]
+  path = third_party/webview
+  url = https://github.com/webview/webview.git
+  branch = 0.12.0
+
+[submodule "third_party/nfd"]
+  path = third_party/nfd
+  url = https://github.com/btzy/nativefiledialog-extended.git
+  branch = v1.2.1

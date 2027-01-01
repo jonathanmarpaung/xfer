@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.24)
+project(xfer_minimal_example LANGUAGES C)
+find_package(xfer 1.0 REQUIRED)
+add_executable(xfer_minimal main.c)
+set_target_properties(xfer_minimal PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON)
+target_link_libraries(xfer_minimal PRIVATE xfer::xfer)

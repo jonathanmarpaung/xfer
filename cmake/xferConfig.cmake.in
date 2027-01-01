@@ -1,0 +1,7 @@
+@PACKAGE_INIT@
+include(CMakeFindDependencyMacro)
+if(UNIX AND NOT @XFER_BUILD_SHARED@)
+  find_dependency(Threads)
+endif()
+include("${CMAKE_CURRENT_LIST_DIR}/xferTargets.cmake")
+check_required_components(xfer)
