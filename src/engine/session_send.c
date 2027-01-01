@@ -307,7 +307,7 @@ static int sendSW(void *arg) {
   XferDataChannel *ch = arg;
   XferSession *s = ch->sess;
   XferBlock blk = {0};
-  XferBundlePacker pk;
+  XferBundlePacker pk = {0};
   bool have = false;
   uint32_t fid = 0;
   XferStatus st = XFER_OK;

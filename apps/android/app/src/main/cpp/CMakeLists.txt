@@ -10,7 +10,7 @@ set(XFER_ENABLE_INSTALL OFF CACHE BOOL "" FORCE)
 set(XFER_AUTO_SUBMODULE OFF CACHE BOOL "" FORCE)
 set(XFER_ENABLE_WERROR OFF CACHE BOOL "" FORCE)
 
-add_subdirectory("../../../../.." "${CMAKE_CURRENT_BINARY_DIR}/xfer_build" EXCLUDE_FROM_ALL)
+add_subdirectory("../../../../../.." "${CMAKE_CURRENT_BINARY_DIR}/xfer_build" EXCLUDE_FROM_ALL)
 
 add_library(xfer_jni SHARED xfer_jni.c)
 set_target_properties(xfer_jni PROPERTIES

@@ -1,6 +1,5 @@
 build/
 out/
-env/
 CMakeUserPresets.json
 results/
 .vs/

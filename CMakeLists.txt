@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.24)
+cmake_minimum_required(VERSION 3.22.1)
 project(xfer VERSION 1.1.0 DESCRIPTION "High-speed, bounded-memory, encrypted LAN file transfer library and apps" LANGUAGES C CXX)
 
 set(XFER_IS_TOP_LEVEL OFF)
