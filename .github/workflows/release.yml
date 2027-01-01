@@ -112,6 +112,7 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
@@ -119,11 +120,22 @@ jobs:
       - name: Generate checksums & publish release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
         run: |
           cd artifacts
           sha256sum * > SHA256SUMS.txt
-          NOTES="Automated release for XFER ${REL_TAG}. Includes Windows x64, Linux x86_64, and Android APKs."
-          if ls *android-debug.apk >/dev/null 2>&1; then
-            NOTES="${NOTES}\n\nNote: The Android APK is a debug build because release keystore secrets are not configured."
+          NOTES_FILE="../docs/RELEASE_NOTES_${REL_TAG}.md"
+          if [ -f "$NOTES_FILE" ]; then
+            cp "$NOTES_FILE" /tmp/release_notes.md
+          else
+            printf 'Automated release for XFER %s. Includes Windows x64, Linux x86_64, and Android APKs.\n' "${REL_TAG}" > /tmp/release_notes.md
           fi
-          gh release create "${REL_TAG}" * --title "XFER ${REL_TAG}" --notes "$(printf '%b' "$NOTES")"
+          if ls *android-debug.apk >/dev/null 2>&1; then
+            printf '\n> **Note:** The Android APK is a debug build because release keystore secrets are not configured.\n' >> /tmp/release_notes.md
+          fi
+          if gh release view "${REL_TAG}" --repo "${GH_REPO}" >/dev/null 2>&1; then
+            gh release upload "${REL_TAG}" * --repo "${GH_REPO}" --clobber
+            gh release edit "${REL_TAG}" --repo "${GH_REPO}" --title "XFER ${REL_TAG}" --notes-file /tmp/release_notes.md
+          else
+            gh release create "${REL_TAG}" * --repo "${GH_REPO}" --title "XFER ${REL_TAG}" --notes-file /tmp/release_notes.md
+          fi
