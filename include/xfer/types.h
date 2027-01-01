@@ -38,6 +38,29 @@ typedef enum { XFER_EVT_STATE_CHANGED = 1, XFER_EVT_AUTH_SAS_READY = 2, XFER_EVT
 typedef struct { XferEventType type; XferState state; XferStatus status; uint32_t file_id; char path_utf8[512]; char sas_code[8]; } XferEvent;
 typedef void (*XferEventCallback)(const XferEvent *event, void *user_data);
 
+typedef enum {
+  XFER_SRC_FLAG_NONE = 0u,
+  XFER_SRC_FLAG_SKIP_MTIME_CHECK = (1u << 0),
+  XFER_SRC_FLAG_SKIP_STAT_SIZE_CHECK = (1u << 1)
+} XferSourceFlags;
+
+typedef struct {
+  const char *rel_path;
+  uint64_t file_size;
+  int64_t mtime_ns;
+  uint16_t mode_flags;
+  bool is_dir;
+} XferSourceEntry;
+
+typedef struct {
+  size_t struct_size;
+  const XferSourceEntry *entries;
+  size_t entry_count;
+  uint32_t flags;
+  XferStatus (*open_fd)(void *user_data, size_t entry_index, int *out_fd);
+  void *user_data;
+} XferSourceProvider;
+
 typedef struct {
   size_t struct_size; XferRole role; const char *host; uint16_t port;
   const char *const *source_paths; size_t source_count; const char *dest_dir; const char *device_name;
@@ -47,6 +70,7 @@ typedef struct {
   const uint8_t *expected_peer_pubkey; const uint8_t *qr_psk;
   const uint8_t *at_rest_passphrase; size_t at_rest_passphrase_len; uint32_t auth_timeout_ms;
   XferEventCallback event_cb; void *event_user_data; void *custom_transport;
+  const XferSourceProvider *source_provider;
 } XferConfig;
 
 typedef struct {

@@ -29,10 +29,22 @@ bool guiJsonCheckDepth(const char *j, size_t md) {
   return !ins&&!d;
 }
 static const char *fVal(const char *j, const char *k) {
-  char pat[96]; size_t pl; const char *p; if (!j||!k||strlen(k)+4>=96) { return NULL; }
-  (void)snprintf(pat,96,"\"%s\"",k); pl=strlen(pat); if (!(p=strstr(j,pat))) { return NULL; } p+=pl;
-  while (*p==' '||*p=='\t'||*p=='\r'||*p=='\n') { p++; } if (*p!=':') { return NULL; } p++;
-  while (*p==' '||*p=='\t'||*p=='\r'||*p=='\n') { p++; } return p;
+  const char *p=j; size_t kl, d=0; if (!j||!k) { return NULL; } kl=strlen(k);
+  while (*p) {
+    if (*p=='"') {
+      const char *ks=p+1; size_t len=0; bool esc=false; p++;
+      while (*p&&(*p!='"'||esc)) { esc=(!esc&&*p=='\\'); p++; len++; }
+      if (*p!='"') { return NULL; } p++;
+      if ((d==1||d==2)&&len==kl&&strncmp(ks,k,kl)==0) {
+        const char *q=p; while (*q==' '||*q=='\t'||*q=='\r'||*q=='\n') { q++; }
+        if (*q==':') { q++; while (*q==' '||*q=='\t'||*q=='\r'||*q=='\n') { q++; } return q; }
+      }
+      continue;
+    }
+    if (*p=='{'||*p=='[') { d++; } else if (*p=='}'||*p==']') { if (d) { d--; } }
+    p++;
+  }
+  return NULL;
 }
 bool guiJsonGetStr(const char *j, const char *k, char *o, size_t c) {
   const char *p=fVal(j,k); size_t n=0; if (!p||*p!='"'||!o||!c) { return false; } p++;

@@ -41,13 +41,14 @@ static void rpcDisc(const char *id, const char *req, void *ud) {
   for (i=0;i<c;++i) { if (i) { guiJsonRaw(&jb,","); } guiJsonRaw(&jb,"{\"name\":"); guiJsonStr(&jb,ps[i].device_name); guiJsonRaw(&jb,",\"ip\":"); guiJsonStr(&jb,ps[i].ip_str); guiJsonRaw(&jb,",\"port\":"); guiJsonU64(&jb,ps[i].tcp_port); guiJsonRaw(&jb,"}"); }
   guiJsonRaw(&jb,"]"); rOk(a->w,id,b); free(b);
 }
+static bool pPort(const char *s, uint16_t *o) { char *e=NULL; unsigned long v; if (!s||!o||*s<'0'||*s>'9') { return false; } v=strtoul(s,&e,10); if (!e||*e||!v||v>65535ul) { return false; } *o=(uint16_t)v; return true; }
 static void rpcSend(const char *id, const char *req, void *ud) {
   GuiApp *a=ud; char t[512],p0[4096],h[128]; const char *ps[1]; XferConfig cfg; XferUriInfo ui; XferStatus st;
   if (!guiJsonCheckDepth(req,8)||!guiJsonGetStr(req,"target",t,512)||!guiJsonGetStr(req,"path",p0,4096)||!p0[0]) { rErr(a->w,id,-1,"Select a file and target."); return; }
   if (a->sess) { xferSessionDestroy(a->sess); a->sess=NULL; }
   xferConfigInitDefault(&cfg); cfg.role=1; ps[0]=p0; cfg.source_paths=ps; cfg.source_count=1; cfg.device_name=a->cfg.device_name; cfg.pool_bytes=(size_t)a->cfg.pool_mib*1048576u; cfg.enable_lz4=a->cfg.enable_lz4; cfg.event_cb=onEv; cfg.event_user_data=a;
   if (!strncmp(t,"xfer://v1?",10)) { if (xferUriDecode(&ui,t)) { rErr(a->w,id,-1,"Invalid URI."); return; } cfg.host=ui.host; cfg.port=ui.port; cfg.pairing_mode=2; cfg.expected_peer_pubkey=ui.pubkey; cfg.qr_psk=ui.qr_psk; }
-  else { const char *c=strrchr(t,':'); if (c&&strchr(t,':')==c) { size_t hl=(size_t)(c-t); if (hl>=128) { return; } memcpy(h,t,hl); h[hl]='\0'; cfg.host=h; cfg.port=(uint16_t)atoi(c+1); } else { cfg.host=t; cfg.port=a->cfg.tcp_port; } }
+  else { const char *c=strrchr(t,':'); if (c&&strchr(t,':')==c) { size_t hl=(size_t)(c-t); if (hl>=128) { return; } memcpy(h,t,hl); h[hl]='\0'; cfg.host=h; if (!pPort(c+1,&cfg.port)) { rErr(a->w,id,-1,"Invalid port."); return; } } else { cfg.host=t; cfg.port=a->cfg.tcp_port; } }
   st=xferSessionCreate(&a->sess,&cfg); if (!st) { st=xferSessionStart(a->sess); }
   if (st) { xferSessionDestroy(a->sess); a->sess=NULL; rErr(a->w,id,st,xferStatusHint(st)); return; } rOk(a->w,id,"true");
 }

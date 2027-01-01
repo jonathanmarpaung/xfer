@@ -12,7 +12,7 @@ XFER_C_BEGIN
 #define XFER_PEER_FLAG_HAS_LZ4 (1u << 2)
 #define XFER_PEER_FLAG_IS_HOTSPOT (1u << 3)
 typedef struct XferDiscovery XferDiscovery;
-typedef enum { XFER_OS_UNKNOWN = 0, XFER_OS_LINUX = 1, XFER_OS_WINDOWS = 2, XFER_OS_MACOS = 3, XFER_OS_OTHER = 4 } XferOsKind;
+typedef enum { XFER_OS_UNKNOWN = 0, XFER_OS_LINUX = 1, XFER_OS_WINDOWS = 2, XFER_OS_MACOS = 3, XFER_OS_OTHER = 4, XFER_OS_ANDROID = 5 } XferOsKind;
 typedef enum { XFER_NIC_OTHER = 0, XFER_NIC_VIRTUAL = 1, XFER_NIC_ETHERNET = 2, XFER_NIC_WIFI = 3, XFER_NIC_HOTSPOT = 4 } XferNicKind;
 typedef struct { char iface_name[64]; char ip_str[46]; char broadcast_str[16]; uint8_t family; XferNicKind kind; uint32_t priority_score; bool is_up; } XferNetAddr;
 typedef struct { uint64_t instance_id; char ip_str[46]; uint16_t tcp_port; uint8_t os_kind; uint8_t flags; uint8_t proto_minor; char device_name[129]; uint64_t last_seen_mono_ns; } XferPeerInfo;

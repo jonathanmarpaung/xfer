@@ -23,12 +23,15 @@
 #define XFER_CTRL_INBOX_CAP 32u
 #define XFER_IDLE_TIMEOUT_MS 30000u
 #define XFER_HANDSHAKE_TIMEOUT_MS 5000u
-typedef struct { char **paths; uint32_t count; } XferSourceMap;
+typedef struct { char **paths; uint32_t *entry_indices; uint32_t count; } XferSourceMap;
+typedef struct { char *rel_path; uint64_t file_size; int64_t mtime_ns; uint16_t mode_flags; bool is_dir; } XferOwnedSourceEntry;
 typedef struct { XferSession *sess; uint16_t channel_id; XferLane lane; XferConn *conn; XferPalThread *thr; uint8_t *scratch; size_t scratch_cap; uint64_t slab_seq; XferStatus worker_err; } XferDataChannel;
 typedef struct { uint8_t msg_type, payload[64]; uint32_t payload_len; XferStatus rx_err; } XferCtrlMsg;
 typedef struct { XferCtrlMsg items[32]; uint32_t head, tail, count; XferPalMutex *mtx; XferPalCond *not_empty, *not_full; } XferCtrlInbox;
 struct XferSession {
   XferRole role; char host[128]; uint16_t port; char **source_paths; size_t source_count;
+  bool has_source_provider; XferOwnedSourceEntry *src_entries; size_t src_entry_count; uint32_t src_provider_flags;
+  XferStatus (*src_open_fd)(void *user_data, size_t entry_index, int *out_fd); void *src_open_ud;
   char dest_dir[4096], device_name[129]; uint32_t req_slab_size; size_t pool_bytes, max_manifest_bytes; uint16_t req_max_channels;
   XferCryptoMode crypto_mode; XferPairingMode pairing_mode; XferConflictPolicy conflict_policy; XferIntegrityMode integrity_mode; XferErrorPolicy error_policy;
   bool enable_lz4, enable_resume, has_expected_peer_pk, has_qr_psk, session_encrypted, owns_transport;

@@ -19,6 +19,11 @@ XferStatus xferPalFileOpen(XferPalFile **of, const char *p, uint32_t fl) {
   if (fd<0) { return xferPalMapErrno(errno); } if (fl&XFER_OPEN_SEQUENTIAL) { (void)posix_fadvise(fd,0,0,POSIX_FADV_SEQUENTIAL); }
   if (!(f=malloc(sizeof(*f)))) { (void)close(fd); return XFER_ERR_NOMEM; } f->fd=fd; *of=f; return XFER_OK;
 }
+XferStatus xferPalFileWrapFd(XferPalFile **of, int fd, uint32_t fl) {
+  XferPalFile *f; if (!of||fd<0) { return XFER_ERR_INVALID_ARG; } *of=NULL;
+  if (fl&XFER_OPEN_SEQUENTIAL) { (void)posix_fadvise(fd,0,0,POSIX_FADV_SEQUENTIAL); }
+  if (!(f=malloc(sizeof(*f)))) { (void)close(fd); return XFER_ERR_NOMEM; } f->fd=fd; *of=f; return XFER_OK;
+}
 void xferPalFileClose(XferPalFile *f) { if (f) { if (f->fd>=0) { (void)close(f->fd); } free(f); } }
 XferStatus xferPalIoCtxCreate(XferPalIoCtx **oc) { *oc=calloc(1,1); return *oc?XFER_OK:XFER_ERR_NOMEM; }
 void xferPalIoCtxDestroy(XferPalIoCtx *c) { free(c); }
@@ -40,7 +45,7 @@ static void fStat(XferPalFileStat *o, const struct stat *st) {
 }
 XferStatus xferPalFileStatHandle(XferPalFile *f, XferPalFileStat *o) { struct stat st; if (!f||!o||fstat(f->fd,&st)!=0) { return xferPalMapErrno(errno); } fStat(o,&st); return XFER_OK; }
 XferStatus xferPalPathStat(const char *p, bool flw, XferPalFileStat *o) { struct stat st; if (!p||!o||(flw?stat(p,&st):lstat(p,&st))!=0) { return xferPalMapErrno(errno); } fStat(o,&st); return XFER_OK; }
-XferStatus xferPalFilePrealloc(XferPalFile *f, uint64_t sz, bool sp) { (void)sp; if (!f) { return XFER_ERR_INVALID_ARG; } if (!sz) { return XFER_OK; } if (fallocate(f->fd,0,0,(off_t)sz)!=0) { if (errno==EOPNOTSUPP||errno==ENOSYS||errno==EINVAL) { return ftruncate(f->fd,(off_t)sz)==0?XFER_OK:xferPalMapErrno(errno); } return xferPalMapErrno(errno); } return XFER_OK; }
+XferStatus xferPalFilePrealloc(XferPalFile *f, uint64_t sz, bool sp) { (void)sp; if (!f) { return XFER_ERR_INVALID_ARG; } if (!sz) { return XFER_OK; } if (fallocate(f->fd,0,0,(off_t)sz)!=0) { if (errno==EOPNOTSUPP||errno==ENOSYS||errno==EINVAL||errno==EACCES||errno==EPERM) { return ftruncate(f->fd,(off_t)sz)==0?XFER_OK:xferPalMapErrno(errno); } return xferPalMapErrno(errno); } return XFER_OK; }
 XferStatus xferPalFileTruncate(XferPalFile *f, uint64_t sz) { return (f&&ftruncate(f->fd,(off_t)sz)==0)?XFER_OK:xferPalMapErrno(errno); }
 void xferPalFileFlushRangeAsync(XferPalFile *f, uint64_t o, uint64_t l) { if (f&&l) { (void)sync_file_range(f->fd,(off_t)o,(off_t)l,SYNC_FILE_RANGE_WRITE); } }
 void xferPalFileDropCache(XferPalFile *f, uint64_t o, uint64_t l) { if (f&&l) { (void)posix_fadvise(f->fd,(off_t)o,(off_t)l,POSIX_FADV_DONTNEED); } }

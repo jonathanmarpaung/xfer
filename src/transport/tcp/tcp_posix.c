@@ -78,7 +78,11 @@ static XferStatus tOpt(XferConn *c, XferTransportOpt opt, uint64_t val) {
   if (opt==XFER_OPT_SNDBUF) { return (!val||setsockopt(c->fd,SOL_SOCKET,SO_SNDBUF,&v,4)==0)?XFER_OK:xferPalMapErrno(errno); }
   if (opt==XFER_OPT_RCVBUF) { return (!val||setsockopt(c->fd,SOL_SOCKET,SO_RCVBUF,&v,4)==0)?XFER_OK:xferPalMapErrno(errno); }
   if (opt==XFER_OPT_KEEPALIVE) { return setsockopt(c->fd,SOL_SOCKET,SO_KEEPALIVE,&v,4)==0?XFER_OK:xferPalMapErrno(errno); }
+  #ifdef SO_MAX_PACING_RATE
   if (opt==XFER_OPT_MAX_PACING_RATE) { uint32_t rt=val>UINT32_MAX?UINT32_MAX:(uint32_t)val; return setsockopt(c->fd,SOL_SOCKET,SO_MAX_PACING_RATE,&rt,4)==0?XFER_OK:XFER_ERR_NOT_SUPPORTED; }
+#else
+  if (opt==XFER_OPT_MAX_PACING_RATE) { return XFER_ERR_NOT_SUPPORTED; }
+#endif
   return XFER_ERR_NOT_SUPPORTED;
 }
 static XferStatus tPeer(const XferConn *c, char *ip, size_t cap, uint16_t *p) {

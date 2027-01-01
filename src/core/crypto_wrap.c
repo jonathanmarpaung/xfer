@@ -78,9 +78,9 @@ static void bNonce(uint8_t n[24], const XferCryptoCtx *c, bool s, uint8_t d, uin
   bool s2r=(c->role==XFER_ROLE_SENDER)?s:!s; memcpy(n,c->salt,12); n[12]=s2r?1:2; n[13]=ch; n[14]=d; n[15]=0; xferPutLe64(n+16,ctr);
 }
 void xferCryptoLock(const XferCryptoCtx *c, bool s, uint8_t d, uint8_t ch, uint64_t ctr, const uint8_t *a, size_t al, uint8_t *b, size_t l, uint8_t ot[16]) {
-  uint8_t n[24]; bool s2r=(c->role==XFER_ROLE_SENDER)?s:!s; bNonce(n,c,s,d,ch,ctr); crypto_aead_lock(b,ot,s2r?c->ks2r:c->kr2s,n,a,al,b,l);
+  uint8_t n[24]; bool s2r=(c->role==XFER_ROLE_SENDER)?s:!s; bNonce(n,c,s,d,ch,ctr); uint8_t dm=0; uint8_t *bp=(l&&b)?b:&dm; crypto_aead_lock(bp,ot,s2r?c->ks2r:c->kr2s,n,a,al,bp,l);
 }
 XferStatus xferCryptoUnlock(const XferCryptoCtx *c, bool s, uint8_t d, uint8_t ch, uint64_t ctr, const uint8_t *a, size_t al, uint8_t *b, size_t l, const uint8_t t[16]) {
-  uint8_t n[24]; bool s2r=(c->role==XFER_ROLE_SENDER)?s:!s; bNonce(n,c,s,d,ch,ctr); return crypto_aead_unlock(b,t,s2r?c->ks2r:c->kr2s,n,a,al,b,l)==0?XFER_OK:XFER_ERR_CRYPTO_AUTH_FAILED;
+  uint8_t n[24]; bool s2r=(c->role==XFER_ROLE_SENDER)?s:!s; bNonce(n,c,s,d,ch,ctr); uint8_t dm=0; uint8_t *bp=(l&&b)?b:&dm; return crypto_aead_unlock(bp,t,s2r?c->ks2r:c->kr2s,n,a,al,bp,l)==0?XFER_OK:XFER_ERR_CRYPTO_AUTH_FAILED;
 }
 void xferComputeTransferKey(uint8_t o[16], const uint8_t *d, size_t l) { crypto_blake2b_ctx s; crypto_blake2b_init(&s,16); crypto_blake2b_update(&s,(const uint8_t *)"xfer-tkey-v1",12); crypto_blake2b_update(&s,d,l); crypto_blake2b_final(&s,o); }

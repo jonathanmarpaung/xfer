@@ -16,6 +16,7 @@ XferStatus xferPalFileOpen(XferPalFile **of, const char *p, uint32_t fl) {
   if (fl&XFER_OPEN_NO_FOLLOW) { BY_HANDLE_FILE_INFORMATION in; if (GetFileInformationByHandle(h,&in)&&(in.dwFileAttributes&FILE_ATTRIBUTE_REPARSE_POINT)) { (void)CloseHandle(h); return XFER_ERR_PATH_UNSAFE; } }
   if (!(f=malloc(sizeof(*f)))) { (void)CloseHandle(h); return XFER_ERR_NOMEM; } f->handle=h; f->overlapped=(fl&XFER_OPEN_CONCURRENT)!=0; *of=f; return XFER_OK;
 }
+XferStatus xferPalFileWrapFd(XferPalFile **of, int fd, uint32_t fl) { (void)of;(void)fd;(void)fl; return XFER_ERR_NOT_SUPPORTED; }
 void xferPalFileClose(XferPalFile *f) { if (f) { if (f->handle!=INVALID_HANDLE_VALUE) { (void)CloseHandle(f->handle); } free(f); } }
 XferStatus xferPalIoCtxCreate(XferPalIoCtx **oc) { XferPalIoCtx *c=calloc(1,sizeof(*c)); if (!c) { return XFER_ERR_NOMEM; } if (!(c->ev=CreateEventW(NULL,TRUE,FALSE,NULL))) { free(c); return XFER_ERR_SYS_INTERNAL; } *oc=c; return XFER_OK; }
 void xferPalIoCtxDestroy(XferPalIoCtx *c) { if (c) { if (c->ev) { (void)CloseHandle(c->ev); } free(c); } }

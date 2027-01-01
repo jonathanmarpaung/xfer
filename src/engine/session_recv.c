@@ -40,6 +40,7 @@ static int recvDW(void *arg) {
     st=s->transport->ops->recvBuf(ch->conn,hb,48,30000,s->cancel); if (st==XFER_ERR_NET_CLOSED) { st=XFER_OK; break; } if (st!=XFER_OK) { break; }
     if ((st=xferCodecDecodeSlab(&hdr,hb,48,s->slab_size))!=XFER_OK) { break; }
     if (hdr.channel_id!=ch->channel_id||hdr.slab_seq!=es||(s->session_encrypted&&!(hdr.flags&4))) { st=XFER_ERR_CRYPTO_AUTH_FAILED; break; }
+    if (!s->session_encrypted&&(hdr.flags&4)) { st=XFER_ERR_PROTO_MALFORMED; break; }
     es++; lz=(hdr.flags&1)!=0; zr=(hdr.flags&2)!=0;
     if (!zr) {
       if ((st=xferPoolWaiterAcquire(s->pool_waiter,&blk,ch->lane,s->cancel))!=XFER_OK) { break; } wd=lz?ch->scratch:blk.data;
@@ -70,7 +71,11 @@ static int recvDW(void *arg) {
       XferBundleReader br; uint32_t fid=0,esz=0; const uint8_t *ed=NULL; xferBundleReadInit(&br,blk.data,hdr.raw_size,hdr.block_index);
       while ((st=xferBundleReadNext(&br,&fid,&ed,&esz))==XFER_OK) {
         const XferFileEntry *f=xferManifestGetFile(s->manifest,fid); char fp[4200],pp[4200]; XferPalFile *pf=NULL; size_t wr=0; bool up=false;
-        if (!f||esz!=(uint32_t)f->file_size) { st=XFER_ERR_PROTO_MALFORMED; break; } if ((st=xferSessFinalPath(s,fid,fp,4200))!=XFER_OK) { break; }
+        bool skip_dup=false;
+        if (!f||f->block_count!=0u||(uint64_t)esz!=f->file_size) { st=XFER_ERR_PROTO_MALFORMED; break; }
+        xferPalMutexLock(s->state_mtx); skip_dup=xferBitmapGet(s->small_done,fid-1); xferPalMutexUnlock(s->state_mtx);
+        if (skip_dup) { continue; }
+        if ((st=xferSessFinalPath(s,fid,fp,4200))!=XFER_OK) { break; }
         if (s->conflict_policy==1) { XferPalFileStat ex; if (xferPalPathStat(fp,false,&ex)==XFER_OK) { up=(xferSessPartPath(s,fid,pp,4200)==XFER_OK); } }
         if ((st=xferPalFileOpen(&pf,up?pp:fp,XFER_OPEN_WRITE|XFER_OPEN_CREATE|XFER_OPEN_TRUNC|XFER_OPEN_NO_FOLLOW))!=XFER_OK) { break; }
         st=xferPalFilePwrite(pf,&wr,ed,esz,0,NULL); if (st==XFER_OK&&wr!=esz) { st=XFER_ERR_IO_WRITE; } if (st==XFER_OK) { (void)xferPalFileSetMtime(pf,f->mtime_ns); } xferPalFileClose(pf);
@@ -135,6 +140,7 @@ int xferSessRunReceiver(XferSession *s) {
   (void)s->transport->ops->setOpt(s->ctrl_conn,XFER_OPT_NODELAY,1);
   if ((st=xferSessRecvCtrl(s,&chdr,hb,256,5000,s->cancel))!=XFER_OK) { goto fin; }
   if (chdr.msg_type!=XFER_MSG_HELLO||(st=xferCodecDecodeHello(&hi,hb,chdr.payload_len,false))!=XFER_OK) { goto fin; }
+  if (hi.crypto_mode==(uint8_t)XFER_CRYPTO_AT_REST) { st=XFER_ERR_NOT_SUPPORTED; goto fin; }
   if (hi.crypto_mode!=(uint8_t)s->crypto_mode) { st=XFER_ERR_CRYPTO_DOWNGRADE; goto fin; } xferCryptoFeedTranscript(s->crypto,hb,chdr.payload_len);
   s->slab_size=hi.slab_size<s->req_slab_size?hi.slab_size:s->req_slab_size; if (!xferIsPow2U32(s->slab_size)||s->slab_size<XFER_SLAB_MIN_BYTES) { st=XFER_ERR_PROTO_MALFORMED; goto fin; }
   { uint16_t mc=s->req_max_channels?s->req_max_channels:8u; uint32_t cp=(s->enable_lz4?1u:0u)|(s->enable_resume?2u:0u)|(s->integrity_mode==1?4u:0u); s->max_channels=(uint16_t)xferClampU32(hi.max_channels<mc?hi.max_channels:mc,1,8); s->cap_flags=hi.cap_flags&cp; }
@@ -198,12 +204,12 @@ int xferSessRunReceiver(XferSession *s) {
     if (now-lc>=UINT64_C(4000000000)) { saveCkpt(s,false); lc=now; }
     if (s->transport->ops->accept(s->listener,&dc,10,s->cancel)==XFER_OK&&dc) {
       uint8_t bb[40],ab[8],et[16]; XferDataBind db; bool ok=false;
-      if (s->transport->ops->recvBuf(dc,bb,40,5000,s->cancel)==XFER_OK&&xferCodecDecodeDataBind(&db,bb,40)==XFER_OK&&xferMemEqualConst(db.session_id,s->session_id,16)) {
+      if (s->transport->ops->recvBuf(dc,bb,40,1000,s->cancel)==XFER_OK&&xferCodecDecodeDataBind(&db,bb,40)==XFER_OK&&xferMemEqualConst(db.session_id,s->session_id,16)) {
         XferDataChannel *ch=&s->channels[db.channel_id-1]; xferSessDeriveChannelToken(s,db.channel_id,(XferLane)db.lane,et);
         if (!ch->conn&&xferMemEqualConst(db.bind_token,et,16)) {
           ok=true; ch->sess=s; ch->channel_id=db.channel_id; ch->lane=(XferLane)db.lane; ch->conn=dc;
           if (s->enable_lz4) { ch->scratch=malloc(s->slab_size); ch->scratch_cap=ch->scratch?s->slab_size:0; }
-          (void)xferCodecEncodeDataAck(ab,8,0); (void)s->transport->ops->sendBuf(dc,ab,8,5000,s->cancel);
+          (void)xferCodecEncodeDataAck(ab,8,0); (void)s->transport->ops->sendBuf(dc,ab,8,1000,s->cancel);
           (void)xferPalThreadCreate(&ch->thr,recvDW,ch,"xfer-rd"); s->total_ch_count++;
         }
       }
@@ -223,9 +229,13 @@ int xferSessRunReceiver(XferSession *s) {
   if (st!=XFER_OK) { xferPalCancelTrigger(s->cancel); }
   for (ci=0;ci<8;++ci) { if (s->channels[ci].thr) { (void)xferPalThreadJoin(s->channels[ci].thr,NULL); s->channels[ci].thr=NULL; } }
   if (st==XFER_OK) { st=(XferStatus)(int32_t)xferAtomicLoadU32(&s->last_error,XFER_MO_ACQUIRE); }
+  if (st==XFER_OK) {
+    uint32_t fd=xferAtomicLoadU32(&s->files_done,XFER_MO_ACQUIRE), fsk=xferAtomicLoadU32(&s->files_skipped,XFER_MO_ACQUIRE), lbd=xferAtomicLoadU32(&s->large_blocks_done,XFER_MO_ACQUIRE);
+    if (fd+fsk!=xferManifestFileCount(s->manifest)||lbd!=xferManifestTotalLargeBlocks(s->manifest)) { st=XFER_ERR_PROTO_MALFORMED; }
+  }
   if (st==XFER_OK) { xferSessSetState(s,XFER_STATE_FINALIZING,XFER_OK); st=xferSessSendCtrl(s,XFER_MSG_SESSION_DONE,NULL,0,30000); }
   if (st==XFER_OK) { (void)xferPalFileRemove(s->state_path); (void)xferPalDirRemoveEmpty(s->session_dir); xferSessSetState(s,XFER_STATE_COMPLETED,XFER_OK); return 0; }
-  if (xferAtomicLoadU32(&s->keep_partial,XFER_MO_ACQUIRE)) { saveCkpt(s,false); }
+  if (xferAtomicLoadU32(&s->keep_partial,XFER_MO_ACQUIRE)||st!=XFER_ERR_CANCELLED) { saveCkpt(s,false); }
   else if (s->manifest) { uint32_t fc=xferManifestFileCount(s->manifest); for (i=1;i<=fc;++i) { char pp[4200]; if (xferSessPartPath(s,i,pp,4200)==XFER_OK) { (void)xferPalFileRemove(pp); } } (void)xferPalFileRemove(s->state_path); (void)xferPalDirRemoveEmpty(s->session_dir); }
 fin:
   free(cb);

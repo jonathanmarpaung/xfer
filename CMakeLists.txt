@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(xfer VERSION 1.0.0 DESCRIPTION "High-speed, bounded-memory, encrypted LAN file transfer library and apps" LANGUAGES C CXX)
+project(xfer VERSION 1.1.0 DESCRIPTION "High-speed, bounded-memory, encrypted LAN file transfer library and apps" LANGUAGES C CXX)
 
 set(XFER_IS_TOP_LEVEL OFF)
 if(CMAKE_SOURCE_DIR STREQUAL PROJECT_SOURCE_DIR)
@@ -21,6 +21,12 @@ option(XFER_ENABLE_INSTALL "Generate install rules and CMake package config" ${X
 option(XFER_GUI_LINUX_PORTAL "Use xdg-desktop-portal for NFD on Linux" OFF)
 set(XFER_SANITIZER "NONE" CACHE STRING "Sanitizer mode: NONE, ASAN_UBSAN, TSAN")
 set_property(CACHE XFER_SANITIZER PROPERTY STRINGS NONE ASAN_UBSAN TSAN)
+
+if(ANDROID)
+  if(XFER_BUILD_GUI OR XFER_BUILD_CLI)
+    message(FATAL_ERROR "XFER_BUILD_GUI and XFER_BUILD_CLI are not supported on Android. Build apps/android via Gradle instead.")
+  endif()
+endif()
 
 if(XFER_BUILD_DRIVER)
   message(WARNING "No kernel drivers are shipped in XFER v1.0.0. See drivers/README.md.")
@@ -107,7 +113,7 @@ target_include_directories(xfer_platform PRIVATE "${PROJECT_SOURCE_DIR}/include"
 if(WIN32)
   target_compile_definitions(xfer_platform PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX _CRT_SECURE_NO_WARNINGS)
 else()
-  target_compile_definitions(xfer_platform PRIVATE _GNU_SOURCE)
+  target_compile_definitions(xfer_platform PRIVATE _GNU_SOURCE $<$<BOOL:${ANDROID}>:_FILE_OFFSET_BITS=64>)
 endif()
 target_link_libraries(xfer_platform PRIVATE xfer_warnings xfer_sanitizers)
 
@@ -158,6 +164,9 @@ else()
   endif()
 endif()
 target_link_libraries(xfer PRIVATE $<BUILD_INTERFACE:xfer_sanitizers>)
+if(ANDROID AND XFER_BUILD_SHARED)
+  target_link_options(xfer PRIVATE -Wl,-z,max-page-size=16384)
+endif()
 
 if(XFER_BUILD_CLI)
   add_subdirectory(apps/cli)

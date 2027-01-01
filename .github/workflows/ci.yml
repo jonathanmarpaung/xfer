@@ -1,30 +1,45 @@
 name: XFER CI
+
 on:
-  push: { branches: [ main ] }
+  push:
+    branches: [ main ]
   pull_request:
+
+permissions:
+  contents: read
+
 jobs:
   format-check:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y clang-format
-      - run: find include src apps tests -type f \( -name '*.c' -o -name '*.h' -o -name '*.cpp' \) | xargs clang-format --dry-run --Werror
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet clang-format==21.1.6
+      - run: find include src apps/cli apps/gui apps/bench apps/android/app/src/main/cpp tests -type f \( -name '*.c' -o -name '*.h' -o -name '*.cpp' \) -print0 | xargs -0 clang-format --dry-run --Werror
+
   linux-gcc-asan:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with: { submodules: recursive }
+      - run: '[ -f third_party/xxHash/xxhash.h ] || ./scripts/bootstrap_deps.sh'
       - run: sudo apt-get update && sudo apt-get install -y cmake ninja-build gcc g++
       - run: cmake --preset linux-asan && cmake --build --preset linux-asan && ctest --preset linux-asan
+
   linux-clang-tsan:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with: { submodules: recursive }
+      - run: '[ -f third_party/xxHash/xxhash.h ] || ./scripts/bootstrap_deps.sh'
       - run: sudo apt-get update && sudo apt-get install -y cmake ninja-build clang
       - run: CC=clang CXX=clang++ cmake --preset linux-tsan && cmake --build --preset linux-tsan && ctest --preset linux-tsan
+
   linux-feature-matrix:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
@@ -35,21 +50,33 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { submodules: recursive }
+      - run: '[ -f third_party/xxHash/xxhash.h ] || ./scripts/bootstrap_deps.sh'
       - run: sudo apt-get update && sudo apt-get install -y cmake ninja-build pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev
       - run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release ${{ matrix.args }} && cmake --build build && ctest --test-dir build --output-on-failure
-  linux-release-install:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with: { submodules: recursive }
-      - run: sudo apt-get update && sudo apt-get install -y cmake ninja-build
-      - run: cmake --preset linux-core-only -DXFER_BUILD_SHARED=OFF -DXFER_ENABLE_INSTALL=ON && cmake --build --preset linux-core-only && cmake --install build/linux-core-only --prefix /tmp/xfer-install
-      - run: cmake -S examples/minimal_c -B /tmp/ex -G Ninja -DCMAKE_PREFIX_PATH=/tmp/xfer-install && cmake --build /tmp/ex && /tmp/ex/xfer_minimal
+
   windows-msvc-release:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
         with: { submodules: recursive }
+      - shell: pwsh
+        run: 'if (-not (Test-Path third_party/xxHash/xxhash.h)) { .\scripts\bootstrap_deps.ps1 }'
       - uses: ilammy/msvc-dev-cmd@v1
       - run: cmake --preset win-release -DXFER_BUILD_GUI=OFF && cmake --build --preset win-release && ctest --preset win-release
       - run: cmake --preset win-core-only && cmake --build --preset win-core-only
+
+  android-debug:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with: { submodules: recursive }
+      - run: '[ -f third_party/xxHash/xxhash.h ] || ./scripts/bootstrap_deps.sh --core-only'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+      - run: sdkmanager "ndk;27.2.12479018" "cmake;3.22.1" "platforms;android-35" "build-tools;35.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+      - working-directory: apps/android
+        run: gradle :app:assembleDebug

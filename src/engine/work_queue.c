@@ -1,6 +1,7 @@
 #include "work_queue.h"
 #include <stdlib.h>
 #include "atomic.h"
+#include "math_safe.h"
 struct XferWorkQueue { XferLargeTask *lt; uint32_t lc; XferAtomicU32 lcur; uint32_t *sf; uint32_t sc; XferAtomicU32 scur; };
 typedef struct { uint32_t fid; uint64_t sz; } LI;
 typedef struct { uint32_t fid, pid; } SI;
@@ -16,7 +17,7 @@ XferStatus xferWorkQueueCreate(XferWorkQueue **o, const XferManifest *m, uint32_
   }
   if (!(wq=calloc(1,sizeof(*wq)))) { return XFER_ERR_NOMEM; }
   if (lf&&lb) {
-    uint32_t idx=0,ti=0; ls=malloc(lf*sizeof(LI)); wq->lt=malloc(lb*sizeof(XferLargeTask));
+    uint32_t idx=0,ti=0; size_t b1=0,b2=0; if (xferSafeMulSize(&b1,lf,sizeof(LI))!=XFER_OK||xferSafeMulSize(&b2,lb,sizeof(XferLargeTask))!=XFER_OK) { st=XFER_ERR_OVERFLOW; goto cl; } ls=malloc(b1); wq->lt=malloc(b2);
     if (!ls||!wq->lt) { st=XFER_ERR_NOMEM; goto cl; }
     for (i=1;i<=fc;++i) { const XferFileEntry *f=xferManifestGetFile(m,i); if (f->block_count) { ls[idx++]=(LI){f->file_id,f->file_size}; } }
     qsort(ls,lf,sizeof(LI),cmpL);
@@ -31,7 +32,7 @@ XferStatus xferWorkQueueCreate(XferWorkQueue **o, const XferManifest *m, uint32_
     wq->lc=ti;
   }
   if (sf) {
-    uint32_t idx=0; sss=malloc(sf*sizeof(SI)); wq->sf=malloc(sf*sizeof(uint32_t));
+    uint32_t idx=0; size_t b1=0,b2=0; if (xferSafeMulSize(&b1,sf,sizeof(SI))!=XFER_OK||xferSafeMulSize(&b2,sf,sizeof(uint32_t))!=XFER_OK) { st=XFER_ERR_OVERFLOW; goto cl; } sss=malloc(b1); wq->sf=malloc(b2);
     if (!sss||!wq->sf) { st=XFER_ERR_NOMEM; goto cl; }
     for (i=1;i<=fc;++i) { const XferFileEntry *f=xferManifestGetFile(m,i); if (!f->block_count&&(f->file_size||ar)&&(!sd||!xferBitmapGet(sd,i-1))) { sss[idx++]=(SI){f->file_id,f->parent_dir_id}; } }
     qsort(sss,idx,sizeof(SI),cmpS); for (i=0;i<idx;++i) { wq->sf[i]=sss[i].fid; } wq->sc=idx;

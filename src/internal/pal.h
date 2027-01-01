@@ -48,6 +48,7 @@ void xferPalCancelTrigger(XferPalCancel *c);
 void xferPalCancelReset(XferPalCancel *c);
 bool xferPalCancelIsTriggered(const XferPalCancel *c);
 XferStatus xferPalFileOpen(XferPalFile **of, const char *p, uint32_t fl);
+XferStatus xferPalFileWrapFd(XferPalFile **of, int fd, uint32_t fl);
 void xferPalFileClose(XferPalFile *f);
 XferStatus xferPalIoCtxCreate(XferPalIoCtx **oc);
 void xferPalIoCtxDestroy(XferPalIoCtx *c);

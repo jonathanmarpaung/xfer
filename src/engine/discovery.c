@@ -49,7 +49,7 @@ static int dLoop(void *arg) {
           size_t i,fi=64; bool u=false; xferPalMutexLock(d->m);
           for (i=0;i<64;++i) {
             if (d->used[i]&&d->ps[i].instance_id==b.instance_id) {
-              if (b.msg_type==3) { d->used[i]=false; } else { d->ps[i].tcp_port=b.tcp_port; d->ps[i].os_kind=b.os_kind; d->ps[i].flags=b.flags; d->ps[i].proto_minor=b.proto_minor; d->ps[i].last_seen_mono_ns=now; (void)xferStrCopy(d->ps[i].ip_str,46,sip,NULL); (void)xferStrCopy(d->ps[i].device_name,129,b.device_name,NULL); }
+              if (b.msg_type==3) { if (strcmp(d->ps[i].ip_str,sip)==0) { d->used[i]=false; } } else { d->ps[i].tcp_port=b.tcp_port; d->ps[i].os_kind=b.os_kind; d->ps[i].flags=b.flags; d->ps[i].proto_minor=b.proto_minor; d->ps[i].last_seen_mono_ns=now; (void)xferStrCopy(d->ps[i].ip_str,46,sip,NULL); (void)xferStrCopy(d->ps[i].device_name,129,b.device_name,NULL); }
               u=true; break;
             }
             if (!d->used[i]&&fi==64) { fi=i; }

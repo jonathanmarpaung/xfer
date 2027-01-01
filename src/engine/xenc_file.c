@@ -8,8 +8,9 @@
 #include "xenc.h"
 XFER_API XferStatus xferFileEncrypt(const char *src, const char *dst, const uint8_t *p, size_t pl, const XferVaultOpts *opts) {
   XferVaultOpts def; const XferVaultOpts *o=opts; XferPalFile *inf=NULL,*outf=NULL; XferPalFileStat fst;
-  XferXencHeader hdr={0}; uint8_t hb[128],kek[32],fk[32],*buf=NULL; uint64_t off=0,oo=128,ci=0; size_t wr=0; XferStatus st;
+  XferXencHeader hdr={0}; uint8_t hb[128],kek[32],fk[32],*buf=NULL; uint64_t off=0,oo=128,ci=0; size_t wr=0; XferStatus st; char tmp[4224]; int tn;
   if (!src||!dst||(!p&&pl)) { return XFER_ERR_INVALID_ARG; } if (!o) { xferVaultOptsInit(&def); o=&def; }
+  tn=snprintf(tmp,sizeof(tmp),"%s.xfertmp",dst); if (tn<=0||(size_t)tn>=sizeof(tmp)) { return XFER_ERR_BUFFER_TOO_SMALL; }
   if ((st=xferPalFileOpen(&inf,src,XFER_OPEN_READ|XFER_OPEN_SEQUENTIAL))!=XFER_OK||(st=xferPalFileStatHandle(inf,&fst))!=XFER_OK) { goto cl; }
   hdr.version=1; hdr.argon2_lanes=1; hdr.chunk_size=o->chunk_size?o->chunk_size:XFER_SLAB_DEFAULT_BYTES;
   hdr.argon2_mem_kib=o->argon2_mem_kib?o->argon2_mem_kib:65536u; hdr.argon2_iters=o->argon2_iters?o->argon2_iters:3u; hdr.orig_file_size=fst.file_size;
@@ -19,7 +20,7 @@ XFER_API XferStatus xferFileEncrypt(const char *src, const char *dst, const uint
       (st=xferPalRandomBytes(fk,32))!=XFER_OK||(st=xferXencDeriveKek(kek,p,pl,hdr.argon2_salt,hdr.argon2_mem_kib,hdr.argon2_iters,o->kek_cache))!=XFER_OK||
       (st=xferXencWrapKey(&hdr,kek,fk))!=XFER_OK) { goto cl; }
   (void)xferXencEncodeHeader(hb,&hdr);
-  if ((st=xferPalFileOpen(&outf,dst,XFER_OPEN_WRITE|XFER_OPEN_CREATE|XFER_OPEN_TRUNC|XFER_OPEN_PRIVATE_MODE|XFER_OPEN_NO_FOLLOW))!=XFER_OK) { goto cl; }
+  if ((st=xferPalFileOpen(&outf,tmp,XFER_OPEN_WRITE|XFER_OPEN_CREATE|XFER_OPEN_TRUNC|XFER_OPEN_PRIVATE_MODE|XFER_OPEN_NO_FOLLOW))!=XFER_OK) { goto cl; }
   if ((st=xferPalFilePwrite(outf,&wr,hb,128,0,NULL))!=XFER_OK||wr!=128) { st=XFER_ERR_IO_WRITE; goto cl; }
   if (fst.file_size) {
     if (!(buf=malloc(hdr.chunk_size))) { st=XFER_ERR_NOMEM; goto cl; }
@@ -33,13 +34,15 @@ XFER_API XferStatus xferFileEncrypt(const char *src, const char *dst, const uint
     }
   }
   st=xferPalFileSync(outf);
+  if (st==XFER_OK) { xferPalFileClose(outf); outf=NULL; st=xferPalFileRenameAtomic(tmp,dst,true); }
 cl: xferMemZeroSecure(kek,32); xferMemZeroSecure(fk,32); free(buf); xferPalFileClose(inf);
-  if (outf) { xferPalFileClose(outf); if (st!=XFER_OK) { (void)xferPalFileRemove(dst); } } return st;
+  if (outf) { xferPalFileClose(outf); } if (st!=XFER_OK) { (void)xferPalFileRemove(tmp); } return st;
 }
 XFER_API XferStatus xferFileDecrypt(const char *src, const char *dst, const uint8_t *p, size_t pl, const XferVaultOpts *opts) {
   XferVaultOpts def; const XferVaultOpts *o=opts; XferPalFile *inf=NULL,*outf=NULL; XferPalFileStat fst;
-  XferXencHeader hdr; uint8_t hb[128],kek[32],fk[32],*buf=NULL; size_t got=0,wr=0; uint64_t ec=0,es=128,ci,io=128,oo=0; XferStatus st;
+  XferXencHeader hdr; uint8_t hb[128],kek[32],fk[32],*buf=NULL; size_t got=0,wr=0; uint64_t ec=0,es=128,ci,io=128,oo=0; XferStatus st; char tmp[4224]; int tn;
   if (!src||!dst||(!p&&pl)) { return XFER_ERR_INVALID_ARG; } if (!o) { xferVaultOptsInit(&def); o=&def; }
+  tn=snprintf(tmp,sizeof(tmp),"%s.xfertmp",dst); if (tn<=0||(size_t)tn>=sizeof(tmp)) { return XFER_ERR_BUFFER_TOO_SMALL; }
   if ((st=xferPalFileOpen(&inf,src,XFER_OPEN_READ|XFER_OPEN_SEQUENTIAL))!=XFER_OK||(st=xferPalFileStatHandle(inf,&fst))!=XFER_OK) { goto cl; }
   if (fst.file_size<128) { st=XFER_ERR_PROTO_MALFORMED; goto cl; }
   if ((st=xferPalFilePread(inf,&got,hb,128,0,NULL))!=XFER_OK||got!=128) { st=XFER_ERR_IO_READ; goto cl; }
@@ -47,7 +50,7 @@ XFER_API XferStatus xferFileDecrypt(const char *src, const char *dst, const uint
   if (hdr.orig_file_size) { (void)xferCeilDivU64(&ec,hdr.orig_file_size,hdr.chunk_size); es=128+hdr.orig_file_size+ec*16; }
   if (fst.file_size!=es) { st=XFER_ERR_PROTO_MALFORMED; goto cl; }
   if ((st=xferXencDeriveKek(kek,p,pl,hdr.argon2_salt,hdr.argon2_mem_kib,hdr.argon2_iters,o->kek_cache))!=XFER_OK||(st=xferXencUnwrapKey(fk,&hdr,kek))!=XFER_OK) { goto cl; }
-  if ((st=xferPalFileOpen(&outf,dst,XFER_OPEN_WRITE|XFER_OPEN_CREATE|XFER_OPEN_TRUNC|XFER_OPEN_NO_FOLLOW))!=XFER_OK) { goto cl; }
+  if ((st=xferPalFileOpen(&outf,tmp,XFER_OPEN_WRITE|XFER_OPEN_CREATE|XFER_OPEN_TRUNC|XFER_OPEN_NO_FOLLOW))!=XFER_OK) { goto cl; }
   if (hdr.orig_file_size) {
     if (!(buf=malloc(hdr.chunk_size))) { st=XFER_ERR_NOMEM; goto cl; }
     for (ci=0;ci<ec;++ci) {
@@ -60,8 +63,9 @@ XFER_API XferStatus xferFileDecrypt(const char *src, const char *dst, const uint
     }
   }
   st=xferPalFileSync(outf);
+  if (st==XFER_OK) { xferPalFileClose(outf); outf=NULL; st=xferPalFileRenameAtomic(tmp,dst,true); }
 cl: xferMemZeroSecure(kek,32); xferMemZeroSecure(fk,32); free(buf); xferPalFileClose(inf);
-  if (outf) { xferPalFileClose(outf); if (st!=XFER_OK) { (void)xferPalFileRemove(dst); } } return st;
+  if (outf) { xferPalFileClose(outf); } if (st!=XFER_OK) { (void)xferPalFileRemove(tmp); } return st;
 }
 static XferStatus vWalk(XferVaultMode m, const char *sd, const char *dd, const uint8_t *p, size_t pl, const XferVaultOpts *o, uint32_t *fd, uint32_t dp) {
   XferPalDirScan *sc=NULL; XferPalDirEntry e; bool done=false; XferStatus st; if (dp>128) { return XFER_ERR_PATH_UNSAFE; }

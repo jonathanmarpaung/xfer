@@ -3,6 +3,8 @@
 #include <stdlib.h>
 #include <string.h>
 typedef struct { volatile int sp, en; char sas[8]; } CE;
+static bool pPort(const char *s, uint16_t *o) { char *e=NULL; unsigned long v; if (!s||!o||*s<'0'||*s>'9') { return false; } v=strtoul(s,&e,10); if (!e||*e||!v||v>65535ul) { return false; } *o=(uint16_t)v; return true; }
+static void pJStr(const char *s) { const uint8_t *p=(const uint8_t *)s; putchar('"'); if (p) { while (*p) { uint8_t c=*p++; if (c=='"'||c=='\\') { putchar('\\'); putchar((int)c); } else if (c<=0x1Fu||c==0x7Fu) { printf("\\u%04x",(unsigned)c); } else { putchar((int)c); } } } putchar('"'); }
 static void onEv(const XferEvent *ev, void *ud) { CE *c=ud; if (ev->type==2) { memcpy(c->sas,ev->sas_code,8); c->sp=1; } else if (ev->type==5) { c->en=1; } }
 static bool lPass(const CliOpts *o, bool cf, char *out, size_t c) {
   if (o->pass_file) { FILE *f=!strcmp(o->pass_file,"-")?stdin:fopen(o->pass_file,"rb"); size_t l; if (!f) { return false; } if (!fgets(out,(int)c,f)) { if (f!=stdin) { (void)fclose(f); } return false; } if (f!=stdin) { (void)fclose(f); } l=strlen(out); while (l&&(out[l-1]=='\n'||out[l-1]=='\r')) { out[--l]='\0'; } return true; }
@@ -16,7 +18,7 @@ static int runX(const CliOpts *o, XferRole role) {
   if (role==1) {
     if (!o->pos_count) { return 2; } cfg.source_paths=o->pos_args; cfg.source_count=o->pos_count;
     if (o->uri) { if (xferUriDecode(&ui,o->uri)!=XFER_OK) { return 2; } cfg.host=ui.host; cfg.port=ui.port; cfg.pairing_mode=2; cfg.expected_peer_pubkey=ui.pubkey; cfg.qr_psk=ui.qr_psk; }
-    else if (o->to_addr) { const char *c=strrchr(o->to_addr,':'); if (c&&strchr(o->to_addr,':')==c) { size_t hl=(size_t)(c-o->to_addr); if (hl>=128) { return 2; } memcpy(hb,o->to_addr,hl); cfg.host=hb; cfg.port=(uint16_t)atoi(c+1); } else { cfg.host=o->to_addr; } }
+    else if (o->to_addr) { const char *c=strrchr(o->to_addr,':'); if (c&&strchr(o->to_addr,':')==c) { size_t hl=(size_t)(c-o->to_addr); if (hl>=128) { return 2; } memcpy(hb,o->to_addr,hl); cfg.host=hb; if (!pPort(c+1,&cfg.port)) { (void)fprintf(stderr,"Error: invalid port.\n"); return 2; } } else { cfg.host=o->to_addr; } }
     else { return 2; }
   } else { cfg.dest_dir=o->pos_count?o->pos_args[0]:"."; cfg.host=o->bind_ip; }
   if (o->crypto==2&&role==1) { if (!lPass(o,true,p,512)) { xferSecureZero(p,512); return 2; } cfg.at_rest_passphrase=(const uint8_t *)p; cfg.at_rest_passphrase_len=strlen(p); hp=true; }
@@ -26,7 +28,7 @@ static int runX(const CliOpts *o, XferRole role) {
     uint16_t bp=0; uint8_t pk[32],psk[16]; XferNetAddr ad[8]; size_t ac=0; const char *ip="127.0.0.1";
     (void)xferSessionGetBoundPort(s,&bp); if (!xferNetGetLocalAddrs(ad,8,&ac)&&ac) { ip=ad[0].ip_str; } if (o->bind_ip) { ip=o->bind_ip; }
     (void)xferSessionGetLocalPairingInfo(s,pk,psk);
-    if (o->json_out) { printf("{\"listening\":true,\"ip\":\"%s\",\"port\":%u}\n",ip,(unsigned)bp); }
+    if (o->json_out) { printf("{\"listening\":true,\"ip\":"); pJStr(ip); printf(",\"port\":%u}\n",(unsigned)bp); }
     else { char u[512]; printf("Listening on %s:%u (dest: %s)\n",ip,(unsigned)bp,cfg.dest_dir); if (!xferUriEncode(u,512,NULL,ip,bp,pk,psk,"XFER")) { if (o->show_qr) { cliPrintQr(u,o->ascii_qr); } printf("URI: %s\n",u); } }
     (void)fflush(stdout);
   }
@@ -45,7 +47,7 @@ static int runD(const CliOpts *o) {
   while (!cliTermSigCount()&&(o->watch||w<o->discover_timeout_sec*1000u)) {
     XferPeerInfo ps[64]; size_t cnt=0,i; uint64_t dr=0; cliTermSleepMs(500); w+=500; (void)xferDiscoverySnapshot(d,ps,64,&cnt,&dr);
     if (o->watch||w>=o->discover_timeout_sec*1000u) {
-      if (o->json_out) { printf("{\"peers\":["); for (i=0;i<cnt;++i) { char nm[140]; cliSanitizePrint(nm,140,ps[i].device_name); printf("%s{\"name\":\"%s\",\"ip\":\"%s\",\"port\":%u}",i?",":"",nm,ps[i].ip_str,(unsigned)ps[i].tcp_port); } printf("],\"dropped\":%llu}\n",(unsigned long long)dr); }
+      if (o->json_out) { printf("{\"peers\":["); for (i=0;i<cnt;++i) { char nm[140]; cliSanitizePrint(nm,140,ps[i].device_name); printf("%s{\"name\":",i?",":""); pJStr(nm); printf(",\"ip\":"); pJStr(ps[i].ip_str); printf(",\"port\":%u}",(unsigned)ps[i].tcp_port); } printf("],\"dropped\":%llu}\n",(unsigned long long)dr); }
       else { for (i=0;i<cnt;++i) { char nm[140]; cliSanitizePrint(nm,140,ps[i].device_name); printf("%-24s %s:%u\n",nm,ps[i].ip_str,(unsigned)ps[i].tcp_port); } if (!cnt) { printf("No nearby XFER devices found.\n"); } }
       (void)fflush(stdout);
     }

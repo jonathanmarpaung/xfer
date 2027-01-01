@@ -80,7 +80,9 @@ XferStatus xferSessRecvCtrl(XferSession *s, XferControlHeader *oh, uint8_t *pb, 
   uint8_t hb[16],tag[16]; XferStatus st;
   if ((st=s->transport->ops->recvBuf(s->ctrl_conn,hb,16,ms,c))!=XFER_OK||(st=xferCodecDecodeControl(oh,hb,16))!=XFER_OK) { return st; }
   if (oh->seq_no!=s->ctrl_rx_seq) { return XFER_ERR_CRYPTO_AUTH_FAILED; } s->ctrl_rx_seq++;
-  if (oh->payload_len>pc) { return XFER_ERR_PROTO_TOO_LARGE; } if (s->session_encrypted&&!(oh->flags&XFER_CTRL_FLAG_ENCRYPTED)) { return XFER_ERR_CRYPTO_AUTH_FAILED; }
+  if (oh->payload_len>pc) { return XFER_ERR_PROTO_TOO_LARGE; }
+  if (s->session_encrypted&&!(oh->flags&XFER_CTRL_FLAG_ENCRYPTED)) { return XFER_ERR_CRYPTO_AUTH_FAILED; }
+  if (!s->session_encrypted&&(oh->flags&XFER_CTRL_FLAG_ENCRYPTED)) { return XFER_ERR_PROTO_MALFORMED; }
   if (oh->payload_len&&(st=s->transport->ops->recvBuf(s->ctrl_conn,pb,oh->payload_len,ms,c))!=XFER_OK) { return st; }
   if (oh->flags&XFER_CTRL_FLAG_ENCRYPTED) {
     if ((st=s->transport->ops->recvBuf(s->ctrl_conn,tag,16,ms,c))!=XFER_OK||(st=xferCryptoUnlock(s->crypto,false,XFER_NONCE_DOMAIN_CONTROL,0,oh->seq_no,hb,16,pb,oh->payload_len,tag))!=XFER_OK) { return st; }
@@ -112,8 +114,12 @@ XFER_API void xferConfigInitDefault(XferConfig *o) {
 XFER_API XferStatus xferSessionCreate(XferSession **out, const XferConfig *cfg) {
   XferSession *s=NULL; XferCryptoInitParams cp={0}; XferStatus st; size_t i;
   if (!out||!cfg||cfg->struct_size!=sizeof(*cfg)) { return XFER_ERR_INVALID_ARG; } *out=NULL;
-  if ((cfg->role!=1&&cfg->role!=2)||(cfg->conflict_policy==3&&!cfg->event_cb)||(cfg->integrity_mode==1&&(cfg->crypto_mode||cfg->enable_lz4))||
-      (cfg->role==1&&(!cfg->host||!cfg->source_count||!cfg->source_paths))||(cfg->role==2&&(!cfg->dest_dir||!cfg->dest_dir[0]))) { return XFER_ERR_INVALID_ARG; }
+  if (cfg->crypto_mode==XFER_CRYPTO_AT_REST) { return XFER_ERR_NOT_SUPPORTED; }
+  if (cfg->conflict_policy==XFER_CONFLICT_ASK) { return XFER_ERR_NOT_SUPPORTED; }
+  if ((cfg->role!=1&&cfg->role!=2)||(cfg->integrity_mode==1&&(cfg->crypto_mode||cfg->enable_lz4))||
+      (cfg->role==1&&(!cfg->host||((cfg->source_count>0)==(cfg->source_provider!=NULL))))||(cfg->role==2&&(!cfg->dest_dir||!cfg->dest_dir[0]))) { return XFER_ERR_INVALID_ARG; }
+  if (cfg->role==1&&cfg->source_provider&&(cfg->source_provider->struct_size!=sizeof(XferSourceProvider)||!cfg->source_provider->entries||!cfg->source_provider->entry_count||!cfg->source_provider->open_fd)) { return XFER_ERR_INVALID_ARG; }
+  if (cfg->role==1&&cfg->source_count&&!cfg->source_paths) { return XFER_ERR_INVALID_ARG; }
   if ((st=xferPalInit())!=XFER_OK) { return st; } if (!(s=calloc(1,sizeof(*s)))) { xferPalShutdown(); return XFER_ERR_NOMEM; }
   s->role=cfg->role; s->port=cfg->port; s->req_slab_size=cfg->slab_size?cfg->slab_size:XFER_SLAB_DEFAULT_BYTES;
   s->pool_bytes=cfg->pool_bytes?cfg->pool_bytes:XFER_POOL_DEFAULT_BYTES; s->max_manifest_bytes=cfg->max_manifest_bytes?cfg->max_manifest_bytes:XFER_MANIFEST_DEFAULT_MAX_BYTES;
@@ -127,6 +133,21 @@ XFER_API XferStatus xferSessionCreate(XferSession **out, const XferConfig *cfg) 
   if (cfg->source_count) {
     if (!(s->source_paths=calloc(cfg->source_count,sizeof(char *)))) { st=XFER_ERR_NOMEM; goto fail; }
     for (i=0;i<cfg->source_count;++i) { size_t l=strlen(cfg->source_paths[i]); if (!(s->source_paths[i]=malloc(l+1))) { st=XFER_ERR_NOMEM; goto fail; } memcpy(s->source_paths[i],cfg->source_paths[i],l+1); s->source_count++; }
+  }
+  if (cfg->source_provider) {
+    size_t ec=cfg->source_provider->entry_count;
+    s->has_source_provider=true; s->src_provider_flags=cfg->source_provider->flags;
+    s->src_open_fd=cfg->source_provider->open_fd; s->src_open_ud=cfg->source_provider->user_data;
+    if (!(s->src_entries=calloc(ec,sizeof(XferOwnedSourceEntry)))) { st=XFER_ERR_NOMEM; goto fail; }
+    for (i=0;i<ec;++i) {
+      const XferSourceEntry *e=&cfg->source_provider->entries[i]; size_t rl;
+      if (!e->rel_path||!e->rel_path[0]||(e->is_dir&&e->file_size!=0u)) { st=XFER_ERR_INVALID_ARG; goto fail; }
+      rl=strlen(e->rel_path); if (!(s->src_entries[i].rel_path=malloc(rl+1))) { st=XFER_ERR_NOMEM; goto fail; }
+      memcpy(s->src_entries[i].rel_path,e->rel_path,rl+1);
+      s->src_entries[i].file_size=e->file_size; s->src_entries[i].mtime_ns=e->mtime_ns;
+      s->src_entries[i].mode_flags=e->mode_flags; s->src_entries[i].is_dir=e->is_dir;
+      s->src_entry_count++;
+    }
   }
   if (cfg->at_rest_passphrase&&cfg->at_rest_passphrase_len) { if (!(s->passphrase=malloc(cfg->at_rest_passphrase_len))) { st=XFER_ERR_NOMEM; goto fail; } memcpy(s->passphrase,cfg->at_rest_passphrase,cfg->at_rest_passphrase_len); s->passphrase_len=cfg->at_rest_passphrase_len; }
   if ((st=xferPalRandomBytes(s->session_id,16))!=XFER_OK||(st=xferPalRandomBytes(s->qr_psk,16))!=XFER_OK) { goto fail; }
@@ -146,7 +167,8 @@ XFER_API void xferSessionDestroy(XferSession *s) {
   for (i=0;i<8;++i) { free(s->channels[i].scratch); if (s->channels[i].conn) { s->transport->ops->closeConn(s->channels[i].conn); } }
   if (s->ctrl_conn) { s->transport->ops->closeConn(s->ctrl_conn); } if (s->listener) { s->transport->ops->closeListener(s->listener); }
   xferFileTableDestroy(s->file_table); xferWorkQueueDestroy(s->work_queue); xferBitmapDestroy(s->written_large); xferBitmapDestroy(s->durable_large); xferBitmapDestroy(s->small_done);
-  for (i=0;i<s->src_map.count;++i) { free(s->src_map.paths[i]); } free(s->src_map.paths);
+  for (i=0;i<s->src_map.count;++i) { if (s->src_map.paths) { free(s->src_map.paths[i]); } } free(s->src_map.paths); free(s->src_map.entry_indices);
+  for (i=0;i<s->src_entry_count;++i) { free(s->src_entries[i].rel_path); } free(s->src_entries);
   if (s->resolved_dest_names&&s->manifest) { uint32_t fc=xferManifestFileCount(s->manifest); for (i=0;i<fc;++i) { free(s->resolved_dest_names[i]); } free(s->resolved_dest_names); }
   free(s->remaining_blocks); xferManifestDestroy(s->manifest);
   if (s->pool&&s->transport&&s->transport->ops->unregisterPool) { void *b=NULL; xferPoolGetRegion(s->pool,&b,NULL); s->transport->ops->unregisterPool(s->transport,b); }

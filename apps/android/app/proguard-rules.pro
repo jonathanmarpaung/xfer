@@ -1,0 +1,2 @@
+-keep class dev.xfer.android.jni.** { *; }
+-keepclassmembers class dev.xfer.android.jni.** { *; }

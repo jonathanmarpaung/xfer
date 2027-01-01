@@ -36,14 +36,14 @@
   static inline uint32_t xferAtomicFetchAddU32(XferAtomicU32 *a, uint32_t v, XferMemOrder mo) { return atomic_fetch_add_explicit(&a->v, v, mo); }
   static inline uint32_t xferAtomicFetchSubU32(XferAtomicU32 *a, uint32_t v, XferMemOrder mo) { return atomic_fetch_sub_explicit(&a->v, v, mo); }
   static inline uint32_t xferAtomicExchangeU32(XferAtomicU32 *a, uint32_t v, XferMemOrder mo) { return atomic_exchange_explicit(&a->v, v, mo); }
-  static inline bool xferAtomicCasStrongU32(XferAtomicU32 *a, uint32_t *e, uint32_t d, XferMemOrder s, XferMemOrder f) { return atomic_compare_exchange_strong_explicit(&a->v, e, d, s, f); }
-  static inline bool xferAtomicCasWeakU32(XferAtomicU32 *a, uint32_t *e, uint32_t d, XferMemOrder s, XferMemOrder f) { return atomic_compare_exchange_weak_explicit(&a->v, e, d, s, f); }
+  static inline bool xferAtomicCasStrongU32(XferAtomicU32 *a, uint32_t *e, uint32_t d, XferMemOrder s, XferMemOrder f) { (void)f; return atomic_compare_exchange_strong_explicit(&a->v, e, d, s, f); }
+  static inline bool xferAtomicCasWeakU32(XferAtomicU32 *a, uint32_t *e, uint32_t d, XferMemOrder s, XferMemOrder f) { (void)f; return atomic_compare_exchange_weak_explicit(&a->v, e, d, s, f); }
   static inline uint64_t xferAtomicLoadU64(const XferAtomicU64 *a, XferMemOrder mo) { return atomic_load_explicit(&((XferAtomicU64 *)(uintptr_t)a)->v, mo); }
   static inline void xferAtomicStoreU64(XferAtomicU64 *a, uint64_t v, XferMemOrder mo) { atomic_store_explicit(&a->v, v, mo); }
   static inline uint64_t xferAtomicFetchAddU64(XferAtomicU64 *a, uint64_t v, XferMemOrder mo) { return atomic_fetch_add_explicit(&a->v, v, mo); }
   static inline uint64_t xferAtomicFetchSubU64(XferAtomicU64 *a, uint64_t v, XferMemOrder mo) { return atomic_fetch_sub_explicit(&a->v, v, mo); }
-  static inline bool xferAtomicCasStrongU64(XferAtomicU64 *a, uint64_t *e, uint64_t d, XferMemOrder s, XferMemOrder f) { return atomic_compare_exchange_strong_explicit(&a->v, e, d, s, f); }
-  static inline bool xferAtomicCasWeakU64(XferAtomicU64 *a, uint64_t *e, uint64_t d, XferMemOrder s, XferMemOrder f) { return atomic_compare_exchange_weak_explicit(&a->v, e, d, s, f); }
+  static inline bool xferAtomicCasStrongU64(XferAtomicU64 *a, uint64_t *e, uint64_t d, XferMemOrder s, XferMemOrder f) { (void)f; return atomic_compare_exchange_strong_explicit(&a->v, e, d, s, f); }
+  static inline bool xferAtomicCasWeakU64(XferAtomicU64 *a, uint64_t *e, uint64_t d, XferMemOrder s, XferMemOrder f) { (void)f; return atomic_compare_exchange_weak_explicit(&a->v, e, d, s, f); }
   #if defined(__SANITIZE_THREAD__)
   static inline void xferAtomicThreadFence(XferMemOrder mo) { (void)mo; static _Atomic uint32_t f_ = 0u; atomic_store_explicit(&f_, 0u, memory_order_release); }
   #else
