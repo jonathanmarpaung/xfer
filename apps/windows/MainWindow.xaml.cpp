@@ -34,8 +34,7 @@ MainWindow::MainWindow() : m_host(this) {
     if (auto native = this->try_as<::IWindowNative>()) { native->get_WindowHandle(&m_hwnd); }
     m_dispatcher = Microsoft::UI::Dispatching::DispatcherQueue::GetForCurrentThread();
     ExtendsContentIntoTitleBar(true); SetTitleBar(AppTitleBar());
-    if (m_hwnd) {
-        auto app_win = Microsoft::UI::Windowing::AppWindow::GetFromWindowId(Microsoft::UI::GetWindowIdFromWindow(m_hwnd));
+    if (auto app_win = this->AppWindow()) {
         app_win.Resize({ 880, 700 }); app_win.Title(L"XFER");
     }
     m_config_dir = xfer_win::get_local_appdata_xfer_dir();

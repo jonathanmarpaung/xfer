@@ -1,4 +1,8 @@
-namespace XferWindows {
+namespace XferWindows
+{
     [default_interface]
-    runtimeclass MainWindow : Microsoft::UI::Xaml.Window { MainWindow(); }
+    runtimeclass MainWindow : Microsoft.UI.Xaml.Window
+    {
+        MainWindow();
+    }
 }
