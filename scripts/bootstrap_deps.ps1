@@ -24,15 +24,13 @@ function Clone-Dep($Name, $Url, $Ref) {
   }
 }
 
-Clone-Dep "xxHash"     "https://github.com/Cyan4973/xxHash.git"                 "v0.8.2"
-Clone-Dep "lz4"        "https://github.com/lz4/lz4.git"                         "v1.10.0"
-Clone-Dep "monocypher" "https://github.com/LoupVaillant/Monocypher.git"         "4.0.2"
-Clone-Dep "utest"      "https://github.com/sheredom/utest.h.git"                ""
+Clone-Dep "xxHash"     "https://github.com/Cyan4973/xxHash.git"           "v0.8.2"
+Clone-Dep "lz4"        "https://github.com/lz4/lz4.git"                   "v1.10.0"
+Clone-Dep "monocypher" "https://github.com/LoupVaillant/Monocypher.git"   "4.0.2"
+Clone-Dep "utest"      "https://github.com/sheredom/utest.h.git"          ""
 
 if (-not $CoreOnly) {
-  Clone-Dep "qrcodegen" "https://github.com/nayuki/QR-Code-generator.git"       "v1.8.0"
-  Clone-Dep "webview"   "https://github.com/webview/webview.git"                "0.12.0"
-  Clone-Dep "nfd"       "https://github.com/btzy/nativefiledialog-extended.git" "v1.2.1"
+  Clone-Dep "qrcodegen" "https://github.com/nayuki/QR-Code-generator.git" "v1.8.0"
 }
 
 Write-Host "Done. Configure with: cmake --preset win-release"

@@ -8,3 +8,4 @@ Icon=xfer
 Terminal=false
 Categories=Network;FileTransfer;Utility;
 Keywords=file;transfer;lan;wifi;share;encrypt;
+StartupWMClass=dev.xfer.Xfer

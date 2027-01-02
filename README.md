@@ -21,9 +21,9 @@ XFER moves a single 10 GB video or a folder containing tens of thousands of tiny
 
 | Platform | Binary / Package | Status |
 | :--- | :--- | :--- |
-| **Windows (x64)** | `xfer-cli-windows-x64.exe`, `xfer-gui-windows-x64.exe`, `.zip` | Supported (v1.1.0) |
-| **Linux (x86_64)** | `xfer-cli-linux-x86_64`, `xfer-gui-linux-x86_64`, `.tar.gz`, `.deb` | Supported (v1.1.0) |
-| **Android (8.0–15)** | `.apk` (`arm64-v8a`, `x86_64`, 16 KB page-aligned) | Supported (v1.1.0) |
+| **Windows (x64)** | `xfer-cli-windows-x64.exe`, `xfer-gui-windows-x64.exe`, `.zip` | Supported (v2.0.0) |
+| **Linux (x86_64)** | `xfer-cli-linux-x86_64`, `xfer-gui-linux-x86_64`, `.tar.gz`, `.deb` | Supported (v2.0.0) |
+| **Android (8.0–15)** | `.apk` (`arm64-v8a`, `x86_64`, 16 KB page-aligned) | Supported (v2.0.0) |
 | **macOS / iOS** | — | Planned (see [Roadmap](docs/ROADMAP.md)) |
 
 Download prebuilt binaries from the [GitHub Releases](../../releases) page and verify them with `SHA256SUMS.txt`.

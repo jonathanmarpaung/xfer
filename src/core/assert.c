@@ -1,5 +1,4 @@
 #include "assert.h"
-
 #include <stdio.h>
 #include <stdlib.h>
 void xferAssertFail(const char *expr, const char *file, int line) {

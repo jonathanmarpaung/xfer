@@ -1,0 +1,13 @@
+:root { --accent-bg-color: #2563EB; --accent-fg-color: #FFFFFF; }
+.xfer-tnum { font-variant-numeric: tabular-nums; }
+.xfer-sas-code {
+  font-size: 32pt; font-weight: 800; letter-spacing: 6px;
+  font-variant-numeric: tabular-nums; padding: 12px 20px;
+  border-radius: 12px; background-color: alpha(currentColor, 0.06);
+}
+.xfer-qr-frame {
+  background-color: #FFFFFF; border-radius: 16px; padding: 12px;
+  box-shadow: 0 2px 10px alpha(#000000, 0.12);
+}
+.xfer-progress-files progress { background-color: #16A34A; }
+.xfer-mono-dim { font-family: monospace; font-size: 9pt; opacity: 0.72; }

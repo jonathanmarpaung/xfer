@@ -35,15 +35,13 @@ for arg in "$@"; do
   [ "${arg}" = "--core-only" ] && CORE_ONLY=1
 done
 
-clone_dep "xxHash"     "https://github.com/Cyan4973/xxHash.git"                 "v0.8.2"
-clone_dep "lz4"        "https://github.com/lz4/lz4.git"                         "v1.10.0"
-clone_dep "monocypher" "https://github.com/LoupVaillant/Monocypher.git"         "4.0.2"
-clone_dep "utest"      "https://github.com/sheredom/utest.h.git"                ""
+clone_dep "xxHash"     "https://github.com/Cyan4973/xxHash.git"           "v0.8.2"
+clone_dep "lz4"        "https://github.com/lz4/lz4.git"                   "v1.10.0"
+clone_dep "monocypher" "https://github.com/LoupVaillant/Monocypher.git"   "4.0.2"
+clone_dep "utest"      "https://github.com/sheredom/utest.h.git"          ""
 
 if [ "${CORE_ONLY}" -eq 0 ]; then
-  clone_dep "qrcodegen" "https://github.com/nayuki/QR-Code-generator.git"       "v1.8.0"
-  clone_dep "webview"   "https://github.com/webview/webview.git"                "0.12.0"
-  clone_dep "nfd"       "https://github.com/btzy/nativefiledialog-extended.git" "v1.2.1"
+  clone_dep "qrcodegen" "https://github.com/nayuki/QR-Code-generator.git" "v1.8.0"
 fi
 
 echo "Done. Configure with: cmake --preset linux-release"

@@ -1,36 +1,211 @@
 {
   "version": 5,
-  "cmakeMinimumRequired": { "major": 3, "minor": 24, "patch": 0 },
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 24,
+    "patch": 0
+  },
   "configurePresets": [
-    { "name": "base", "hidden": true, "generator": "Ninja", "binaryDir": "${sourceDir}/build/${presetName}", "cacheVariables": { "CMAKE_EXPORT_COMPILE_COMMANDS": "ON" } },
-    { "name": "linux-debug", "inherits": "base", "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug", "XFER_BUILD_TESTS": "ON" } },
-    { "name": "linux-asan", "inherits": "base", "cacheVariables": { "CMAKE_BUILD_TYPE": "RelWithDebInfo", "XFER_SANITIZER": "ASAN_UBSAN", "XFER_BUILD_GUI": "OFF", "XFER_BUILD_TESTS": "ON" } },
-    { "name": "linux-tsan", "inherits": "base", "cacheVariables": { "CMAKE_BUILD_TYPE": "RelWithDebInfo", "XFER_SANITIZER": "TSAN", "XFER_BUILD_GUI": "OFF", "XFER_BUILD_TESTS": "ON" } },
-    { "name": "linux-release", "inherits": "base", "cacheVariables": { "CMAKE_BUILD_TYPE": "Release", "XFER_BUILD_TESTS": "ON" } },
-    { "name": "linux-core-only", "inherits": "base", "cacheVariables": { "CMAKE_BUILD_TYPE": "Release", "XFER_BUILD_SHARED": "ON", "XFER_BUILD_CLI": "OFF", "XFER_BUILD_GUI": "OFF", "XFER_BUILD_BENCH": "OFF", "XFER_BUILD_TESTS": "OFF" } },
-    { "name": "win-debug", "inherits": "base", "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug", "XFER_BUILD_TESTS": "ON" } },
-    { "name": "win-asan", "inherits": "base", "cacheVariables": { "CMAKE_BUILD_TYPE": "RelWithDebInfo", "XFER_SANITIZER": "ASAN_UBSAN", "XFER_BUILD_GUI": "OFF", "XFER_BUILD_TESTS": "ON" } },
-    { "name": "win-release", "inherits": "base", "cacheVariables": { "CMAKE_BUILD_TYPE": "Release", "XFER_BUILD_TESTS": "ON" } },
-    { "name": "win-core-only", "inherits": "base", "cacheVariables": { "CMAKE_BUILD_TYPE": "Release", "XFER_BUILD_SHARED": "ON", "XFER_BUILD_CLI": "OFF", "XFER_BUILD_GUI": "OFF", "XFER_BUILD_BENCH": "OFF", "XFER_BUILD_TESTS": "OFF" } }
+    {
+      "name": "base",
+      "hidden": true,
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "cacheVariables": {
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
+      }
+    },
+    {
+      "name": "linux-debug",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "XFER_BUILD_TESTS": "ON"
+      }
+    },
+    {
+      "name": "linux-asan",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "XFER_SANITIZER": "ASAN_UBSAN",
+        "XFER_BUILD_GUI": "OFF",
+        "XFER_BUILD_TESTS": "ON"
+      }
+    },
+    {
+      "name": "linux-tsan",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "XFER_SANITIZER": "TSAN",
+        "XFER_BUILD_GUI": "OFF",
+        "XFER_BUILD_TESTS": "ON"
+      }
+    },
+    {
+      "name": "linux-release",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "XFER_BUILD_TESTS": "ON"
+      }
+    },
+    {
+      "name": "linux-core-only",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "XFER_BUILD_SHARED": "ON",
+        "XFER_BUILD_CLI": "OFF",
+        "XFER_BUILD_GUI": "OFF",
+        "XFER_BUILD_BENCH": "OFF",
+        "XFER_BUILD_TESTS": "OFF"
+      }
+    },
+    {
+      "name": "win-debug",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "XFER_BUILD_TESTS": "ON"
+      }
+    },
+    {
+      "name": "win-asan",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "XFER_SANITIZER": "ASAN_UBSAN",
+        "XFER_BUILD_GUI": "OFF",
+        "XFER_BUILD_TESTS": "ON"
+      }
+    },
+    {
+      "name": "win-release",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "XFER_BUILD_TESTS": "ON"
+      }
+    },
+    {
+      "name": "win-core-only",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "XFER_BUILD_SHARED": "ON",
+        "XFER_BUILD_CLI": "OFF",
+        "XFER_BUILD_GUI": "OFF",
+        "XFER_BUILD_BENCH": "OFF",
+        "XFER_BUILD_TESTS": "OFF"
+      }
+    },
+    {
+      "name": "win-core-static",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "XFER_BUILD_SHARED": "OFF",
+        "XFER_BUILD_CLI": "OFF",
+        "XFER_BUILD_GUI": "OFF",
+        "XFER_BUILD_BENCH": "OFF",
+        "XFER_BUILD_TESTS": "OFF",
+        "XFER_ENABLE_INSTALL": "OFF"
+      }
+    }
   ],
   "buildPresets": [
-    { "name": "linux-debug", "configurePreset": "linux-debug" },
-    { "name": "linux-asan", "configurePreset": "linux-asan" },
-    { "name": "linux-tsan", "configurePreset": "linux-tsan" },
-    { "name": "linux-release", "configurePreset": "linux-release" },
-    { "name": "linux-core-only", "configurePreset": "linux-core-only" },
-    { "name": "win-debug", "configurePreset": "win-debug" },
-    { "name": "win-asan", "configurePreset": "win-asan" },
-    { "name": "win-release", "configurePreset": "win-release" },
-    { "name": "win-core-only", "configurePreset": "win-core-only" }
+    {
+      "name": "linux-debug",
+      "configurePreset": "linux-debug"
+    },
+    {
+      "name": "linux-asan",
+      "configurePreset": "linux-asan"
+    },
+    {
+      "name": "linux-tsan",
+      "configurePreset": "linux-tsan"
+    },
+    {
+      "name": "linux-release",
+      "configurePreset": "linux-release"
+    },
+    {
+      "name": "linux-core-only",
+      "configurePreset": "linux-core-only"
+    },
+    {
+      "name": "win-debug",
+      "configurePreset": "win-debug"
+    },
+    {
+      "name": "win-asan",
+      "configurePreset": "win-asan"
+    },
+    {
+      "name": "win-release",
+      "configurePreset": "win-release"
+    },
+    {
+      "name": "win-core-only",
+      "configurePreset": "win-core-only"
+    },
+    {
+      "name": "win-core-static",
+      "configurePreset": "win-core-static"
+    }
   ],
   "testPresets": [
-    { "name": "linux-debug", "configurePreset": "linux-debug", "output": { "outputOnFailure": true } },
-    { "name": "linux-asan", "configurePreset": "linux-asan", "output": { "outputOnFailure": true } },
-    { "name": "linux-tsan", "configurePreset": "linux-tsan", "output": { "outputOnFailure": true } },
-    { "name": "linux-release", "configurePreset": "linux-release", "output": { "outputOnFailure": true } },
-    { "name": "win-debug", "configurePreset": "win-debug", "output": { "outputOnFailure": true } },
-    { "name": "win-asan", "configurePreset": "win-asan", "output": { "outputOnFailure": true } },
-    { "name": "win-release", "configurePreset": "win-release", "output": { "outputOnFailure": true } }
+    {
+      "name": "linux-debug",
+      "configurePreset": "linux-debug",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "linux-asan",
+      "configurePreset": "linux-asan",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "linux-tsan",
+      "configurePreset": "linux-tsan",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "linux-release",
+      "configurePreset": "linux-release",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "win-debug",
+      "configurePreset": "win-debug",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "win-asan",
+      "configurePreset": "win-asan",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "win-release",
+      "configurePreset": "win-release",
+      "output": {
+        "outputOnFailure": true
+      }
+    }
   ]
 }

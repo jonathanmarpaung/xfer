@@ -1,0 +1,178 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Window x:Class="XferWindows.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="XFER">
+    <Window.SystemBackdrop><MicaBackdrop Kind="BaseAlt" /></Window.SystemBackdrop>
+    <Grid x:Name="RootGrid">
+        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+        <Grid x:Name="AppTitleBar" Grid.Row="0" Height="40" Padding="16,0,0,0">
+            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <FontIcon Glyph="&#xE8AB;" FontSize="14" Foreground="{StaticResource XferAccentBrush}" />
+                <TextBlock Text="XFER" Style="{StaticResource CaptionTextBlockStyle}" FontWeight="SemiBold" VerticalAlignment="Center" />
+            </StackPanel>
+        </Grid>
+        <NavigationView x:Name="NavView" Grid.Row="1" IsBackButtonVisible="Collapsed" IsSettingsVisible="True"
+            OpenPaneLength="200" CompactModeThresholdWidth="640" ExpandedModeThresholdWidth="900"
+            SelectionChanged="NavView_SelectionChanged">
+            <NavigationView.MenuItems>
+                <NavigationViewItem Content="Send" Tag="send"><NavigationViewItem.Icon><FontIcon Glyph="&#xE724;" /></NavigationViewItem.Icon></NavigationViewItem>
+                <NavigationViewItem Content="Receive" Tag="receive"><NavigationViewItem.Icon><FontIcon Glyph="&#xE896;" /></NavigationViewItem.Icon></NavigationViewItem>
+                <NavigationViewItem Content="Vault" Tag="vault"><NavigationViewItem.Icon><FontIcon Glyph="&#xE72E;" /></NavigationViewItem.Icon></NavigationViewItem>
+            </NavigationView.MenuItems>
+            <Grid Padding="24,16,24,24">
+                <ScrollViewer x:Name="SendView" Visibility="Visible" AllowDrop="True" DragOver="SendView_DragOver" Drop="SendView_Drop">
+                    <StackPanel Spacing="16" MaxWidth="760">
+                        <TextBlock Text="Send Files" Style="{StaticResource TitleTextBlockStyle}" />
+                        <Border Style="{StaticResource XferCardStyle}">
+                            <StackPanel Spacing="12">
+                                <Grid>
+                                    <StackPanel>
+                                        <TextBlock Text="Files to Send" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                        <TextBlock x:Name="QueueSummaryText" Text="No files queued" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Typography.NumeralAlignment="Tabular" />
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                        <Button Content="Add Files" Click="AddFiles_Click" />
+                                        <Button Content="Add Folder" Click="AddFolder_Click" />
+                                        <Button x:Name="ClearQueueBtn" Content="Clear" IsEnabled="False" Click="ClearQueue_Click" />
+                                    </StackPanel>
+                                </Grid>
+                                <TextBlock x:Name="QueueEmptyHint" Text="Drag and drop files or folders here, or use the buttons above." Foreground="{ThemeResource TextFillColorSecondaryBrush}" Padding="0,8" />
+                                <StackPanel x:Name="QueueListPanel" Spacing="6" />
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource XferCardStyle}">
+                            <StackPanel Spacing="12">
+                                <Grid>
+                                    <TextBlock Text="Nearby Devices" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
+                                    <Button HorizontalAlignment="Right" ToolTipService.ToolTip="Refresh nearby devices" Click="RefreshPeers_Click"><FontIcon Glyph="&#xE72C;" FontSize="14" /></Button>
+                                </Grid>
+                                <TextBlock x:Name="PeersEmptyHint" Text="No nearby XFER devices found. Ensure both devices share the same Wi-Fi, Ethernet, or hotspot." TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                <StackPanel x:Name="PeersListPanel" Spacing="6" />
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource XferCardStyle}">
+                            <StackPanel Spacing="12">
+                                <TextBlock Text="Destination" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                <TextBox x:Name="TargetTextBox" PlaceholderText="IP:47911 or xfer://v1?..." />
+                                <Button x:Name="SendNowBtn" Content="Send Now" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Center" MinWidth="160" IsEnabled="False" Click="SendNow_Click" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+                <ScrollViewer x:Name="ReceiveView" Visibility="Collapsed">
+                    <StackPanel Spacing="16" MaxWidth="760">
+                        <TextBlock Text="Receive Files" Style="{StaticResource TitleTextBlockStyle}" />
+                        <Border Style="{StaticResource XferCardStyle}">
+                            <StackPanel Spacing="12">
+                                <Grid>
+                                    <StackPanel>
+                                        <TextBlock x:Name="RecvStatusTitle" Text="Standby" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                        <TextBlock x:Name="RecvStatusSubtitle" Text="Start receiving to announce this device on the local network." Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    </StackPanel>
+                                    <Button x:Name="RecvToggleBtn" Content="Start Receiving" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Right" VerticalAlignment="Center" Click="RecvToggle_Click" />
+                                </Grid>
+                                <Grid Padding="0,8,0,0">
+                                    <StackPanel>
+                                        <TextBlock Text="Destination Folder" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                        <TextBlock x:Name="RecvDestText" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                    <Button Content="Change" HorizontalAlignment="Right" VerticalAlignment="Center" Click="ChangeRecvDir_Click" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+                        <Border x:Name="RecvQrCard" Style="{StaticResource XferCardStyle}" Visibility="Collapsed">
+                            <StackPanel Spacing="12" HorizontalAlignment="Center">
+                                <TextBlock Text="QR Pairing" Style="{StaticResource BodyStrongTextBlockStyle}" HorizontalAlignment="Center" />
+                                <Border Background="White" CornerRadius="12" Padding="12" HorizontalAlignment="Center"><Image x:Name="RecvQrImage" Width="220" Height="220" Stretch="Uniform" /></Border>
+                                <TextBlock x:Name="RecvUriText" FontFamily="Consolas" FontSize="11" MaxWidth="560" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" HorizontalAlignment="Center" />
+                                <Button Content="Copy URI" HorizontalAlignment="Center" Click="CopyUri_Click" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+                <ScrollViewer x:Name="VaultView" Visibility="Collapsed">
+                    <StackPanel Spacing="16" MaxWidth="760">
+                        <TextBlock Text="Offline Vault (.xferenc)" Style="{StaticResource TitleTextBlockStyle}" />
+                        <TextBlock Text="Argon2id + XChaCha20-Poly1305 encryption. Passphrases are never stored." Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <Border Style="{StaticResource XferCardStyle}">
+                            <StackPanel Spacing="12">
+                                <RadioButtons x:Name="VaultModeRadio" Header="Operation" MaxColumns="2" SelectedIndex="0" SelectionChanged="VaultMode_SelectionChanged">
+                                    <RadioButton Content="Encrypt" /><RadioButton Content="Decrypt" />
+                                </RadioButtons>
+                                <Grid>
+                                    <StackPanel><TextBlock Text="Source File" Style="{StaticResource BodyStrongTextBlockStyle}" /><TextBlock x:Name="VaultSrcText" Text="Not selected" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" /></StackPanel>
+                                    <Button Content="Browse" HorizontalAlignment="Right" VerticalAlignment="Center" Click="VaultBrowse_Click" />
+                                </Grid>
+                                <StackPanel><TextBlock Text="Output File" Style="{StaticResource BodyStrongTextBlockStyle}" /><TextBlock x:Name="VaultDstText" Text="Auto-filled from source" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" /></StackPanel>
+                                <PasswordBox x:Name="VaultPassBox" Header="Passphrase" PlaceholderText="Enter passphrase" />
+                                <PasswordBox x:Name="VaultConfirmBox" Header="Confirm Passphrase" PlaceholderText="Re-enter passphrase" />
+                                <ProgressBar x:Name="VaultProgressBar" IsIndeterminate="True" Visibility="Collapsed" />
+                                <TextBlock x:Name="VaultStatusText" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                                <Button x:Name="VaultRunBtn" Content="Encrypt File" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Center" MinWidth="160" Click="VaultRun_Click" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+                <ScrollViewer x:Name="SettingsView" Visibility="Collapsed">
+                    <StackPanel Spacing="16" MaxWidth="760">
+                        <TextBlock Text="Settings" Style="{StaticResource TitleTextBlockStyle}" />
+                        <Border Style="{StaticResource XferCardStyle}">
+                            <StackPanel Spacing="12">
+                                <TextBlock Text="General" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                <TextBox x:Name="SetDeviceName" Header="Device Name" TextChanged="Settings_TextChanged" />
+                                <ComboBox x:Name="SetTheme" Header="Appearance" HorizontalAlignment="Stretch" SelectionChanged="Settings_SelectionChanged"><ComboBoxItem Content="Follow System" /><ComboBoxItem Content="Light" /><ComboBoxItem Content="Dark" /></ComboBox>
+                                <NumberBox x:Name="SetTcpPort" Header="TCP Port" Minimum="1024" Maximum="65535" SpinButtonPlacementMode="Inline" ValueChanged="Settings_NumberChanged" />
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource XferCardStyle}">
+                            <StackPanel Spacing="12">
+                                <TextBlock Text="Security" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                <ComboBox x:Name="SetCrypto" Header="Encryption Mode" HorizontalAlignment="Stretch" SelectionChanged="Settings_SelectionChanged"><ComboBoxItem Content="None (Plaintext)" /><ComboBoxItem Content="In-Transit (XChaCha20)" /><ComboBoxItem Content="At-Rest (.xferenc)" /></ComboBox>
+                                <ComboBox x:Name="SetIntegrity" Header="Integrity Mode" HorizontalAlignment="Stretch" SelectionChanged="Settings_SelectionChanged"><ComboBoxItem Content="Full XXH3-64" /><ComboBoxItem Content="Fast TCP (No Hash)" /><ComboBoxItem Content="AEAD-Only (Faster)" /></ComboBox>
+                                <ComboBox x:Name="SetConflict" Header="File Conflict Policy" HorizontalAlignment="Stretch" SelectionChanged="Settings_SelectionChanged"><ComboBoxItem Content="Auto-Rename" /><ComboBoxItem Content="Overwrite" /><ComboBoxItem Content="Skip" /><ComboBoxItem Content="Ask Every Time" /></ComboBox>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource XferCardStyle}">
+                            <StackPanel Spacing="12">
+                                <TextBlock Text="Performance" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                <ComboBox x:Name="SetPoolMib" Header="RAM Pool Budget" HorizontalAlignment="Stretch" SelectionChanged="Settings_SelectionChanged"><ComboBoxItem Content="32 MiB" /><ComboBoxItem Content="64 MiB" /><ComboBoxItem Content="128 MiB" /><ComboBoxItem Content="256 MiB" /></ComboBox>
+                                <NumberBox x:Name="SetChannels" Header="Max Parallel Channels" Minimum="1" Maximum="8" SpinButtonPlacementMode="Inline" ValueChanged="Settings_NumberChanged" />
+                                <ToggleSwitch x:Name="SetLz4" Header="Adaptive LZ4 Compression" Toggled="Settings_Toggled" />
+                                <ToggleSwitch x:Name="SetResume" Header="Resume Checkpoints" Toggled="Settings_Toggled" />
+                                <ToggleSwitch x:Name="SetAsyncFin" Header="Async Finalizer (fsync)" Toggled="Settings_Toggled" />
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource XferCardStyle}">
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="About" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                <TextBlock Text="XFER for Windows (WinUI 3 / C++/WinRT)" />
+                                <TextBlock x:Name="AboutVersionText" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+                <InfoBar x:Name="ToastBar" IsOpen="False" IsClosable="True" Severity="Informational" VerticalAlignment="Bottom" HorizontalAlignment="Center" MinWidth="320" MaxWidth="560" />
+            </Grid>
+        </NavigationView>
+        <Grid x:Name="TransferOverlay" Grid.RowSpan="2" Visibility="Collapsed" Background="{ThemeResource SmokeFillColorDefaultBrush}">
+            <Border Style="{StaticResource XferCardStyle}" Width="440" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="24">
+                <StackPanel Spacing="12">
+                    <TextBlock x:Name="XferTitleText" Text="Connecting..." Style="{StaticResource SubtitleTextBlockStyle}" />
+                    <ProgressBar x:Name="XferBytesBar" Minimum="0" Maximum="100" Value="0" />
+                    <Grid><TextBlock x:Name="XferBytesLabel" Text="0 B / 0 B" Typography.NumeralAlignment="Tabular" /><TextBlock x:Name="XferSpeedLabel" Text="0 B/s" HorizontalAlignment="Right" Typography.NumeralAlignment="Tabular" /></Grid>
+                    <ProgressBar x:Name="XferFilesBar" Minimum="0" Maximum="100" Value="0" Foreground="{StaticResource XferSuccessBrush}" />
+                    <Grid><TextBlock x:Name="XferFilesLabel" Text="0 / 0 files" Typography.NumeralAlignment="Tabular" /><TextBlock x:Name="XferEtaLabel" Text="ETA --" HorizontalAlignment="Right" Typography.NumeralAlignment="Tabular" /></Grid>
+                    <Border Background="{ThemeResource LayerFillColorAltBrush}" CornerRadius="6" Height="76" Padding="4">
+                        <Canvas x:Name="XferChartCanvas" Width="380" Height="68"><Polyline x:Name="XferSparkline" Stroke="{StaticResource XferAccentBrush}" StrokeThickness="2.5" /></Canvas>
+                    </Border>
+                    <TextBlock x:Name="XferMetaLabel" Text="" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}" HorizontalAlignment="Center" />
+                    <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Padding="0,8,0,0">
+                        <Button x:Name="XferPauseBtn" Content="Pause" Click="XferPause_Click" />
+                        <Button Content="Cancel" Click="XferCancel_Click" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</Window>

@@ -1,10 +1,10 @@
 #ifndef XFER_INTERNAL_HASH_H
 #define XFER_INTERNAL_HASH_H
 
-#include "xfer/status.h"
-
 #include <stddef.h>
 #include <stdint.h>
+
+#include "xfer/status.h"
 
 /* Opaque storage with 63-byte padding so XXH3_state_t (576 bytes in xxHash 0.8.2)
  * can always be 64-byte aligned even when embedded in malloc/calloc structs. */

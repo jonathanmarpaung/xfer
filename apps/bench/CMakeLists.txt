@@ -1,6 +1,6 @@
 add_executable(xfer-bench main.c)
 set_target_properties(xfer-bench PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
-target_link_libraries(xfer-bench PRIVATE xfer_warnings xfer_sanitizers)
+target_link_libraries(xfer-bench PRIVATE xfer::xfer xfer_warnings xfer_sanitizers)
 if(WIN32)
   target_compile_definitions(xfer-bench PRIVATE WIN32_LEAN_AND_MEAN _CRT_SECURE_NO_WARNINGS)
   target_link_libraries(xfer-bench PRIVATE psapi)

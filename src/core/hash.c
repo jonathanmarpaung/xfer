@@ -1,9 +1,9 @@
 #include "hash.h"
 
-#include "compiler.h"
-
 #include <stdint.h>
 #include <string.h>
+
+#include "compiler.h"
 
 #define XXH_STATIC_LINKING_ONLY
 #include <xxhash.h>

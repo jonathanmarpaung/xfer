@@ -1,10 +1,9 @@
 #ifndef XFER_INTERNAL_MATH_SAFE_H
 #define XFER_INTERNAL_MATH_SAFE_H
-#include "xfer/status.h"
-
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include "xfer/status.h"
 XferStatus xferSafeAddSize(size_t *out, size_t a, size_t b);
 XferStatus xferSafeSubSize(size_t *out, size_t a, size_t b);
 XferStatus xferSafeMulSize(size_t *out, size_t a, size_t b);
