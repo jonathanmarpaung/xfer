@@ -43,7 +43,7 @@ namespace winrt::XferWindows::implementation {
         Microsoft::UI::Dispatching::DispatcherQueue m_dispatcher{ nullptr };
         Microsoft::UI::Dispatching::DispatcherQueueTimer m_poll_timer{ nullptr }, m_disc_timer{ nullptr };
         std::atomic<bool> m_closing{ false }, m_vault_running{ false };
-        bool m_loading_settings{ false }, m_is_paused{ false }, m_vault_encrypt{ true }, m_modal_open{ false }, m_force_close_modal{ false };
+        bool m_loading_settings{ true }, m_is_paused{ false }, m_vault_encrypt{ true }, m_modal_open{ false }, m_force_close_modal{ false };
         volatile int m_vault_cancel{ 0 };
         std::thread m_vault_thread;
         std::string m_config_dir, m_pairing_uri, m_vault_src, m_vault_dst;

@@ -1,6 +1,6 @@
 # Optional Kernel Driver Shims (`drivers/`)
 
-**XFER v1.0.0 does not require or ship any kernel driver.** Standard OS TCP stacks saturate Wi-Fi 6E (~170-225 MB/s) from user space with low CPU overhead, without administrator privileges, EV code-signing certificates, or disabling Secure Boot.
+**XFER v2.0.0 does not require or ship any kernel driver.** Standard OS TCP stacks saturate Wi-Fi 6E (~170-225 MB/s) from user space with low CPU overhead, without administrator privileges, EV code-signing certificates, or disabling Secure Boot.
 
 ## Future Cross-Platform Extension Model
 
