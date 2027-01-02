@@ -1,5 +1,5 @@
 #pragma once
-#include "MainWindow.xaml.g.h"
+#include "MainWindow.g.h"
 #include "xfer_core_bridge.h"
 #include "xfer_session_host.h"
 namespace winrt::XferWindows::implementation {

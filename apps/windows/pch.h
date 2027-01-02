@@ -32,6 +32,9 @@
 #include <atomic>
 #include <chrono>
 #include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -40,4 +43,5 @@
 #include <sstream>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
