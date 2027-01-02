@@ -33,10 +33,12 @@ class _HomeShellState extends State<HomeShell> {
       while (mounted && (c.hasPendingSas || c.hasPendingConflict)) {
         if (c.hasPendingSas) {
           final p = c.consumeSas()!;
+          if (!mounted) { break; }
           final res = await showDialog<SasResult>(context: context, barrierDismissible: false, builder: (_) => SasDialog(prompt: p));
           await c.confirmAuth(accepted: res?.accepted ?? false, remember: res?.remember ?? false, fingerprint: p.fingerprint);
         } else if (c.hasPendingConflict) {
           final p = c.consumeConflict()!;
+          if (!mounted) { break; }
           final dec = await showDialog<int>(context: context, barrierDismissible: false, builder: (_) => ConflictDialog(prompt: p));
           await c.resolveConflict(p.fileId, dec ?? 2);
         }

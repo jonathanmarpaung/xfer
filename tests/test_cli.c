@@ -1,8 +1,8 @@
+#include "cli_internal.h"
+
 #include <stdio.h>
 #include <string.h>
 #include <utest.h>
-
-#include "cli_internal.h"
 
 UTEST(cli, parse_basic_and_v2_flags) {
   CliOpts o;
@@ -11,8 +11,9 @@ UTEST(cli, parse_basic_and_v2_flags) {
   char *a3[] = {"xfer-cli", "send", "--fast-tcp", "--crypto", "transit"};
   char *a4[] = {"xfer-cli", "send", "--aead-only", "--crypto", "none"};
   char *a5[] = {"xfer-cli", "send", "--fast-tcp", "--aead-only"};
-  char *a6[] = {"xfer-cli", "send", "--to", "[fe80::1]:48000", "--aead-only", "--bbr",
-                "--no-async-finalize", "--crypto", "at-rest", "a.bin"};
+  char *a6[] = {
+    "xfer-cli", "send",    "--to", "[fe80::1]:48000", "--aead-only", "--bbr", "--no-async-finalize",
+    "--crypto", "at-rest", "a.bin"};
   char *a7[] = {"xfer-cli", "recv", "--conflict", "ask", "./out"};
   char *a8[] = {"xfer-cli", "recv", "--conflict", "invalid"};
   char san[64], sz[32];

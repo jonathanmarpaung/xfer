@@ -69,9 +69,13 @@ class XferController extends ChangeNotifier {
         } else if (!_transfer.isActive) {
           _speedSamples.clear();
           if (prev) {
-            if (_transfer.stateCode == 7) _emitToast('Transfer complete (${formatBytes(_transfer.diskBytesDone)}, ${_transfer.filesDone} files).');
-            else if (_transfer.stateCode == 8) _emitToast('Transfer cancelled.');
-            else if (_transfer.stateCode == 9) _emitToast('Transfer failed: ${_transfer.errorHint}', isError: true);
+            if (_transfer.stateCode == 7) {
+              _emitToast('Transfer complete (${formatBytes(_transfer.diskBytesDone)}, ${_transfer.filesDone} files).');
+            } else if (_transfer.stateCode == 8) {
+              _emitToast('Transfer cancelled.');
+            } else if (_transfer.stateCode == 9) {
+              _emitToast('Transfer failed: ${_transfer.errorHint}', isError: true);
+            }
           }
         }
         _maybeRefreshQr(); notifyListeners(); break;

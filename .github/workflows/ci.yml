@@ -24,7 +24,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { submodules: recursive }
-      - run: '[ -f third_party/xxHash/xxhash.h ] || ./scripts/bootstrap_deps.sh'
+      - run: '[ -f third_party/xxHash/xxhash.h ] && [ -f third_party/utest/utest.h ] || bash ./scripts/bootstrap_deps.sh'
       - run: sudo apt-get update && sudo apt-get install -y cmake ninja-build gcc g++
       - run: cmake --preset linux-asan && cmake --build --preset linux-asan && ctest --preset linux-asan
 
@@ -33,7 +33,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { submodules: recursive }
-      - run: '[ -f third_party/xxHash/xxhash.h ] || ./scripts/bootstrap_deps.sh'
+      - run: '[ -f third_party/xxHash/xxhash.h ] && [ -f third_party/utest/utest.h ] || bash ./scripts/bootstrap_deps.sh'
       - run: sudo apt-get update && sudo apt-get install -y cmake ninja-build clang
       - run: CC=clang CXX=clang++ cmake --preset linux-tsan && cmake --build --preset linux-tsan && ctest --preset linux-tsan
 
@@ -49,7 +49,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { submodules: recursive }
-      - run: '[ -f third_party/xxHash/xxhash.h ] || ./scripts/bootstrap_deps.sh'
+      - run: '[ -f third_party/xxHash/xxhash.h ] && [ -f third_party/utest/utest.h ] || bash ./scripts/bootstrap_deps.sh'
       - run: sudo apt-get update && sudo apt-get install -y cmake ninja-build pkg-config libgtk-4-dev libadwaita-1-dev libcairo2-dev
       - run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release ${{ matrix.args }} && cmake --build build && ctest --test-dir build --output-on-failure
 
@@ -59,7 +59,7 @@ jobs:
       - uses: actions/checkout@v4
         with: { submodules: recursive }
       - shell: pwsh
-        run: 'if (-not (Test-Path third_party/xxHash/xxhash.h)) { .\scripts\bootstrap_deps.ps1 }'
+        run: 'if (-not (Test-Path third_party/xxHash/xxhash.h) -or -not (Test-Path third_party/utest/utest.h)) { .\scripts\bootstrap_deps.ps1 }'
       - uses: ilammy/msvc-dev-cmd@v1
       - run: cmake --preset win-release -DXFER_BUILD_GUI=OFF && cmake --build --preset win-release && ctest --preset win-release
       - run: cmake --preset win-core-only && cmake --build --preset win-core-only
@@ -75,7 +75,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { submodules: recursive }
-      - run: '[ -f third_party/xxHash/xxhash.h ] || ./scripts/bootstrap_deps.sh --core-only'
+      - run: '[ -f third_party/xxHash/xxhash.h ] && [ -f third_party/lz4/lib/lz4.h ] && [ -f third_party/monocypher/src/monocypher.h ] || bash ./scripts/bootstrap_deps.sh --core-only'
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -86,6 +86,7 @@ jobs:
       - run: sdkmanager "ndk;27.2.12479018" "cmake;3.22.1" "platforms;android-35" "build-tools;35.0.0"
       - uses: subosito/flutter-action@v2
         with:
+          flutter-version: "3.29.3"
           channel: stable
           cache: true
       - working-directory: apps/android

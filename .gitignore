@@ -2,6 +2,7 @@ build/
 out/
 CMakeUserPresets.json
 results/
+env/
 .vs/
 .vscode/
 .idea/

@@ -33,12 +33,12 @@ class _SparklinePainter extends CustomPainter {
   @override void paint(Canvas canvas, Size size) {
     canvas.drawLine(Offset(0, size.height - 0.5), Offset(size.width, size.height - 0.5), Paint()..color = Colors.grey.withValues(alpha: 0.25)..strokeWidth = 1);
     if (samples.length < 2) return;
-    int mx = 1; for (final v in samples) if (v > mx) mx = v;
+    int mx = 1; for (final v in samples) { if (v > mx) { mx = v; } }
     final path = Path();
     for (int i = 0; i < samples.length; i++) {
       final x = (i / (samples.length - 1)) * size.width;
       final y = size.height - (samples[i] / mx) * (size.height - 8) - 4;
-      if (i == 0) path.moveTo(x, y); else path.lineTo(x, y);
+      if (i == 0) { path.moveTo(x, y); } else { path.lineTo(x, y); }
     }
     canvas.drawPath(path, Paint()..color = color..strokeWidth = 2.5..style = PaintingStyle.stroke);
   }

@@ -1,6 +1,8 @@
 #ifndef XFER_LINUX_H
 #define XFER_LINUX_H
 
+#include "xfer/xfer.h"
+
 #include <adwaita.h>
 #include <cairo.h>
 #include <gtk/gtk.h>
@@ -8,8 +10,6 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
-
-#include "xfer/xfer.h"
 
 #define XFER_APP_ID "dev.xfer.Xfer"
 #define XFER_SPEED_SAMPLES 60u

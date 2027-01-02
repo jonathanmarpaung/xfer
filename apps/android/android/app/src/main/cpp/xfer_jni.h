@@ -1,13 +1,13 @@
 #ifndef XFER_ANDROID_JNI_H
 #define XFER_ANDROID_JNI_H
 
+#include <xfer/xfer.h>
+
 #include <jni.h>
 #include <pthread.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
-
-#include <xfer/xfer.h>
 
 typedef struct {
   XferSession *sess;
