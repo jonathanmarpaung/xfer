@@ -22,7 +22,7 @@ public:
   std::string start_receive(const WinConfig &wcfg, ReceiveInfo &out_info);
   void confirm_auth(bool accepted); void resolve_conflict(std::uint32_t file_id, XferConflictPolicy decision);
   void pause(); void resume(); void cancel(bool keep_partial);
-  bool get_stats(XferStats &out); void finish_and_destroy_session();
+  bool get_stats(XferStats &out); std::string drain_logs(); void finish_and_destroy_session();
   void start_discovery(const std::string &device_name); void probe_discovery();
   std::vector<XferPeerInfo> snapshot_peers(); void shutdown();
 private:

@@ -78,7 +78,20 @@ void MainWindow::apply_theme() {
     RootGrid().RequestedTheme(m_cfg.theme == 1 ? ElementTheme::Light : (m_cfg.theme == 2 ? ElementTheme::Dark : ElementTheme::Default));
 }
 void MainWindow::show_toast(const std::string &msg, InfoBarSeverity sev) {
+    ToastBar().Title(L""); ToastBar().ActionButton(nullptr);
     ToastBar().Severity(sev); ToastBar().Message(to_hstr(msg)); ToastBar().IsOpen(true);
+}
+void MainWindow::show_error_toast(const std::string &summary, const std::string &details) {
+    ToastBar().Severity(InfoBarSeverity::Error); ToastBar().Title(L"Transfer Failed"); ToastBar().Message(to_hstr(summary));
+    Button btn; btn.Content(box_value(L"Copy Log"));
+    auto weak = get_weak();
+    btn.Click([weak, details](IInspectable const&, RoutedEventArgs const&) {
+        DataPackage dp; dp.SetText(to_hstr(details)); Clipboard::SetContent(dp);
+        if (auto self = weak.get()) {
+            self->show_toast("Error log copied to clipboard (also saved to %LOCALAPPDATA%\\XFER\\last_error.log).", InfoBarSeverity::Informational);
+        }
+    });
+    ToastBar().ActionButton(btn); ToastBar().IsOpen(true);
 }
 void MainWindow::start_timers() {
     if (!m_dispatcher) return;
@@ -311,13 +324,28 @@ void MainWindow::handle_event_ui(const xfer_win::UiEvent &ev) {
             break;
         case XFER_EVT_SESSION_ENDED: {
             ::XferStats fs{}; bool have = m_host.get_stats(fs);
+            std::string logs = (ev.state != XFER_STATE_COMPLETED && ev.state != XFER_STATE_CANCELLED) ? m_host.drain_logs() : std::string{};
+            bool was_recv = m_host.is_receiving();
             force_close_active_modal(); m_host.finish_and_destroy_session();
             m_is_paused = false; m_speeds.clear(); TransferOverlay().Visibility(Visibility::Collapsed); refresh_receive_ui(nullptr);
             if (ev.state == XFER_STATE_COMPLETED) {
                 char msg[192]; std::snprintf(msg, sizeof(msg), "Transfer complete (%s, %u files).", xfer_win::format_bytes(have ? fs.disk_bytes_done : 0u).c_str(), have ? fs.files_done : 0u);
                 show_toast(msg, InfoBarSeverity::Success);
-            } else if (ev.state == XFER_STATE_CANCELLED) show_toast("Transfer cancelled.", InfoBarSeverity::Informational);
-            else show_toast(std::string("Transfer failed: ") + xferStatusHint(ev.status), InfoBarSeverity::Error);
+            } else if (ev.state == XFER_STATE_CANCELLED) {
+                show_toast("Transfer cancelled.", InfoBarSeverity::Informational);
+            } else {
+                char hdr[256];
+                std::snprintf(hdr, sizeof(hdr), "%s (%d): %s", xferStatusString(ev.status), static_cast<int>(ev.status), xferStatusHint(ev.status));
+                std::ostringstream rep;
+                rep << "XFER Windows Error Report\nRole: " << (was_recv ? "receiver" : "sender")
+                    << "\nStatus: " << xferStatusString(ev.status) << " (" << static_cast<int>(ev.status) << ")"
+                    << "\nHint: " << xferStatusHint(ev.status)
+                    << "\nCrypto mode: " << m_cfg.crypto_mode << ", Integrity: " << m_cfg.integrity_mode
+                    << "\n--- Session Log ---\n" << (logs.empty() ? "(no internal log entries)\n" : logs);
+                std::string details = rep.str();
+                write_text_file(m_config_dir + "\\last_error.log", details);
+                show_error_toast(hdr, details);
+            }
             break;
         }
         default: break;

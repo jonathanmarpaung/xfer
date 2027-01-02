@@ -32,6 +32,7 @@ namespace winrt::XferWindows::implementation {
         void load_config(); void save_config(); void populate_settings_ui(); void apply_theme();
         bool is_trusted(const std::string &fp_hex); void save_trusted(const std::string &fp_hex, const std::string &label);
         void show_toast(const std::string &msg, Microsoft::UI::Xaml::Controls::InfoBarSeverity sev = Microsoft::UI::Xaml::Controls::InfoBarSeverity::Informational);
+        void show_error_toast(const std::string &summary, const std::string &details);
         void add_queue_path(const std::string &path); void refresh_queue_ui(); void refresh_peers_ui();
         void refresh_receive_ui(const xfer_win::ReceiveInfo *info);
         void begin_send_with_pass(const xfer_win::SecureString *pass);

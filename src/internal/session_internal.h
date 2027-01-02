@@ -24,7 +24,7 @@
 #include <stdint.h>
 #define XFER_CTRL_INBOX_CAP 32u
 #define XFER_IDLE_TIMEOUT_MS 30000u
-#define XFER_HANDSHAKE_TIMEOUT_MS 5000u
+#define XFER_HANDSHAKE_TIMEOUT_MS 15000u
 #define XFER_MAX_PENDING_BINDS 8u
 #define XFER_FIN_QUEUE_CAP 256u
 typedef struct {

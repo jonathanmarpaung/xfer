@@ -47,13 +47,17 @@ static inline XferStatus xferPalMapWinErr(DWORD e) {
     case WAIT_TIMEOUT:
       return XFER_ERR_TIMEOUT;
     case WSAECONNRESET:
+    case WSAENETRESET:
       return XFER_ERR_NET_RESET;
     case WSAECONNABORTED:
     case WSAESHUTDOWN:
+    case WSAENOTCONN:
       return XFER_ERR_NET_CLOSED;
     case WSAECONNREFUSED:
     case WSAENETUNREACH:
     case WSAEHOSTUNREACH:
+    case WSAENETDOWN:
+    case WSAEHOSTDOWN:
       return XFER_ERR_NET_CONNECT;
     case WSAEADDRINUSE:
     case WSAEADDRNOTAVAIL:

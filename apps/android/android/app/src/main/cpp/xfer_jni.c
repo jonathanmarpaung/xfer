@@ -267,6 +267,7 @@ JNIEXPORT jbyteArray JNICALL Java_dev_xfer_android_jni_XferNative_uriEncode(
       xferUriEncode(uri, sizeof(uri), &out_l, host, (uint16_t)port, pk, psk, name) == XFER_OK) {
     res = jniNewByteArray(env, (const uint8_t *)uri, out_l);
   }
+  xferSecureZero(uri, sizeof(uri));
   free(host);
   free(name);
   free(pk);
@@ -305,6 +306,9 @@ JNIEXPORT jbyteArray JNICALL Java_dev_xfer_android_jni_XferNative_uriDecode(JNIE
       res = jniNewByteArray(env, (const uint8_t *)out, (size_t)n);
     }
   }
+  xferSecureZero(out, sizeof(out));
+  xferSecureZero(pskh, sizeof(pskh));
+  xferSecureZero(&info, sizeof(info));
   free(uri);
   return res;
 }
@@ -506,6 +510,9 @@ JNIEXPORT jlong JNICALL Java_dev_xfer_android_jni_XferNative_sessionCreateSender
   cfg.port = (port > 0 && port <= 65535) ? (uint16_t)port : XFER_DEFAULT_TCP_PORT;
   cfg.device_name = name;
   cfg.slab_size = (uint32_t)cvals[0];
+  if (cvals[1] < 1 || cvals[1] > 512) {
+    goto fail;
+  }
   cfg.pool_bytes = (size_t)cvals[1] * 1048576u;
   cfg.max_channels = (uint16_t)cvals[2];
   cfg.crypto_mode = (XferCryptoMode)cvals[3];
@@ -607,6 +614,9 @@ JNIEXPORT jlong JNICALL Java_dev_xfer_android_jni_XferNative_sessionCreateReceiv
   cfg.dest_dir = dest;
   cfg.device_name = name;
   cfg.slab_size = (uint32_t)cvals[0];
+  if (cvals[1] < 1 || cvals[1] > 512) {
+    goto fail;
+  }
   cfg.pool_bytes = (size_t)cvals[1] * 1048576u;
   cfg.max_channels = (uint16_t)cvals[2];
   cfg.crypto_mode = (XferCryptoMode)cvals[3];
@@ -779,6 +789,40 @@ JNIEXPORT jstring JNICALL Java_dev_xfer_android_jni_XferNative_sessionGetSas(JNI
     return NULL;
   }
   return (*env)->NewStringUTF(env, st.sas_code);
+}
+JNIEXPORT jbyteArray JNICALL Java_dev_xfer_android_jni_XferNative_sessionPopLogs(JNIEnv *env,
+                                                                                 jobject t,
+                                                                                 jlong h) {
+  XferJniSession *w = (XferJniSession *)(intptr_t)h;
+  char buf[4096];
+  size_t pos = 0u;
+  int i;
+  XferLogEntry e;
+  (void)t;
+  if (w == NULL || w->sess == NULL) {
+    return NULL;
+  }
+  for (i = 0; i < 32 && pos + 2u < sizeof(buf); ++i) {
+    int n;
+    if (xferSessionPopLog(w->sess, &e) != XFER_OK) {
+      break;
+    }
+    n = snprintf(buf + pos, sizeof(buf) - pos, "[L%u/M%u] %s (%s = %d)\n", (unsigned)e.level,
+                 (unsigned)e.module_id, e.msg, xferStatusString((XferStatus)e.status_code),
+                 (int)e.status_code);
+    if (n <= 0) {
+      break;
+    }
+    if ((size_t)n >= sizeof(buf) - pos) {
+      pos = sizeof(buf) - 1u;
+      break;
+    }
+    pos += (size_t)n;
+  }
+  if (pos == 0u) {
+    return NULL;
+  }
+  return jniNewByteArray(env, (const uint8_t *)buf, pos);
 }
 JNIEXPORT void JNICALL Java_dev_xfer_android_jni_XferNative_sessionDestroy(JNIEnv *env, jobject t,
                                                                            jlong h) {

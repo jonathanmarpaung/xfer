@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../models/xfer_models.dart';
 import '../screens/receive_screen.dart';
 import '../screens/send_screen.dart';
@@ -20,12 +21,48 @@ class _HomeShellState extends State<HomeShell> {
       if (t.text.isNotEmpty) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted) return;
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t.text), backgroundColor: t.isError ? Theme.of(context).colorScheme.error : null));
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(t.text),
+            duration: Duration(seconds: t.isError ? 10 : 4),
+            backgroundColor: t.isError ? Theme.of(context).colorScheme.error : null,
+            action: (t.details != null && t.details!.isNotEmpty)
+                ? SnackBarAction(
+                    label: 'Details',
+                    textColor: Theme.of(context).colorScheme.onError,
+                    onPressed: () {
+                      if (!mounted) { return; }
+                      _showErrorDetails(t.details!);
+                    },
+                  )
+                : null,
+          ));
         });
       }
     }
     if (!_modalBusy && (c.hasPendingSas || c.hasPendingConflict)) _pumpModals();
     setState(() {});
+  }
+  void _showErrorDetails(String details) {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Error Details'),
+        content: SingleChildScrollView(child: SelectableText(details, style: const TextStyle(fontFamily: 'monospace', fontSize: 12))),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Clipboard.setData(ClipboardData(text: details));
+              Navigator.of(ctx).pop();
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Error log copied to clipboard.')));
+              }
+            },
+            child: const Text('Copy Log'),
+          ),
+          FilledButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Close')),
+        ],
+      ),
+    );
   }
   Future<void> _pumpModals() async {
     _modalBusy = true; final c = widget.controller;

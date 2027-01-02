@@ -91,33 +91,79 @@ XFER_API const char *xferStatusHint(XferStatus s) {
   switch (s) {
     case XFER_OK:
       return "Completed successfully.";
+    case XFER_ERR_INVALID_ARG:
+      return "Invalid transfer settings or address. Check your encryption, integrity, and port "
+             "options.";
+    case XFER_ERR_NOMEM:
+      return "Out of memory. Try lowering the RAM pool budget in Settings.";
+    case XFER_ERR_NOT_SUPPORTED:
+      return "This option or mode is not supported by this build.";
+    case XFER_ERR_INVALID_STATE:
+      return "Another operation is already in progress or the session is not ready.";
     case XFER_ERR_TIMEOUT:
-      return "Connection timed out. Check that both devices share the same network and allow port "
-             "47911 in your firewall.";
+      return "Connection timed out. Check that both devices share the same Wi-Fi/hotspot, disable "
+             "VPNs, and allow TCP 47911 in your firewall.";
     case XFER_ERR_NET_CONNECT:
-      return "Could not connect to the receiver. Verify the IP address, port, and firewall rules.";
+      return "Could not reach the receiver. Verify the LAN IP (not a VPN/virtual IP), port, and "
+             "firewall rules.";
     case XFER_ERR_NET_BIND:
-      return "Port is already in use or blocked. Choose another port or close the other XFER "
-             "instance.";
+      return "Port is already in use or blocked. Wait a moment, close other XFER instances, or "
+             "pick another port.";
+    case XFER_ERR_NET_CLOSED:
+      return "The other device closed the connection unexpectedly (e.g. cancelled, crashed, or "
+             "mismatched encryption mode).";
+    case XFER_ERR_NET_RESET:
+      return "The network connection was reset. Check Wi-Fi stability and firewall/antivirus "
+             "rules.";
+    case XFER_ERR_NET_SEND:
+    case XFER_ERR_NET_RECV:
+      return "Network read/write failed mid-transfer. Check your Wi-Fi or cable connection and "
+             "retry.";
+    case XFER_ERR_BIND_FAILED:
+      return "Failed to attach a parallel data channel. Retry, or lower Max Parallel Channels in "
+             "Settings.";
+    case XFER_ERR_PROTO_BAD_MAGIC:
+      return "The remote port did not reply with the XFER protocol. Verify the IP address and "
+             "port.";
+    case XFER_ERR_PROTO_VERSION_MISMATCH:
+      return "Incompatible XFER protocol version. Update XFER on both devices.";
+    case XFER_ERR_PROTO_MALFORMED:
+      return "Received an unexpected or malformed message during handshake/transfer.";
+    case XFER_ERR_PROTO_TOO_LARGE:
+      return "Received a message larger than the allowed limit.";
+    case XFER_ERR_PATH_UNSAFE:
+      return "Blocked an unsafe file path or symbolic link.";
+    case XFER_ERR_MANIFEST_INVALID:
+      return "The file list (manifest) could not be parsed or exceeded the limit.";
     case XFER_ERR_IO_DISK_FULL:
       return "Not enough free disk space in the destination folder.";
     case XFER_ERR_IO_PERMISSION:
       return "Permission denied while accessing the file or folder.";
+    case XFER_ERR_IO_NOT_FOUND:
+      return "A selected file or destination folder could not be found.";
+    case XFER_ERR_IO_OPEN:
+    case XFER_ERR_IO_READ:
+    case XFER_ERR_IO_WRITE:
+    case XFER_ERR_IO_SYNC:
+      return "File I/O error on the source or destination storage.";
     case XFER_ERR_SOURCE_CHANGED:
       return "A source file was modified while transferring. Retry once the file stops changing.";
     case XFER_ERR_PROTO_CHECKSUM:
       return "Data integrity check failed. Transfer stopped safely to prevent corruption.";
     case XFER_ERR_CRYPTO_AUTH_FAILED:
       return "Authentication failed or passphrase is incorrect.";
+    case XFER_ERR_CRYPTO_KEY_EXCHANGE:
+      return "Key exchange failed. Retry the transfer.";
     case XFER_ERR_AUTH_REJECTED:
       return "Pairing was rejected by one of the devices.";
     case XFER_ERR_CRYPTO_DOWNGRADE:
-      return "Encryption modes do not match between sender and receiver.";
+      return "Encryption modes do not match between sender and receiver. Match them in Settings "
+             "(e.g. In-Transit on both).";
     case XFER_ERR_CRYPTO_DISABLED:
       return "This build of XFER was compiled without encryption support.";
     case XFER_ERR_CANCELLED:
       return "Transfer was cancelled.";
     default:
-      return "An unexpected error occurred. See logs for details.";
+      return "An unexpected error occurred. Copy the error log for details.";
   }
 }

@@ -88,6 +88,15 @@ static gboolean handle_event_main(gpointer ud) {
       if (st->discovery && st->is_receiving) {
         (void)xferDiscoverySetAnnounce(st->discovery, false, 0u, st->cfg.device_name);
       }
+      if (ev->state != XFER_STATE_COMPLETED && ev->state != XFER_STATE_CANCELLED) {
+        XferLogEntry le;
+        (void)fprintf(stderr, "XFER failed: %s (%d)\n", xferStatusString(ev->status),
+                      (int)ev->status);
+        while (xferSessionPopLog(st->session, &le) == XFER_OK) {
+          (void)fprintf(stderr, "  [L%u/M%u] %s (%s)\n", (unsigned)le.level, (unsigned)le.module_id,
+                        le.msg, xferStatusString((XferStatus)le.status_code));
+        }
+      }
       xferSessionDestroy(st->session);
       st->session = NULL;
       st->session_active = false;
@@ -108,7 +117,8 @@ static gboolean handle_event_main(gpointer ud) {
       } else if (ev->state == XFER_STATE_CANCELLED) {
         ui_toast(st, "Transfer cancelled.");
       } else {
-        (void)snprintf(msg, sizeof(msg), "Transfer failed: %s", xferStatusHint(ev->status));
+        (void)snprintf(msg, sizeof(msg), "Transfer failed [%s (%d)]: %s",
+                       xferStatusString(ev->status), (int)ev->status, xferStatusHint(ev->status));
         ui_toast(st, msg);
         send_desktop_notification(st, "XFER Failed", msg);
       }

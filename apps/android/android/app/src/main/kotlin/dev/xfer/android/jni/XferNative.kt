@@ -34,6 +34,7 @@ object XferNative {
   external fun sessionGetPeerFingerprint(handle: Long): String?
   external fun sessionGetStats(handle: Long, outLongs: LongArray): Boolean
   external fun sessionGetSas(handle: Long): String?
+  external fun sessionPopLogs(handle: Long): ByteArray?
   external fun sessionDestroy(handle: Long)
   external fun vaultRun(mode: Int, src: ByteArray, dst: ByteArray, passphrase: ByteArray, progress: VaultProgress?): Int
 }

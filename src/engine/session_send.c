@@ -654,17 +654,30 @@ static XferStatus authS(XferSession *s) {
            ? xferCryptoVerifyConfirm(s->crypto, cr)
            : XFER_ERR_CRYPTO_AUTH_FAILED;
 }
+static XferStatus decodePeerErr(XferSession *s, const uint8_t *buf, uint32_t len) {
+  XferErrorPayload ep;
+  if (xferCodecDecodeError(&ep, buf, len) == XFER_OK) {
+    XferStatus code = (ep.status_code != 0) ? (XferStatus)ep.status_code : XFER_ERR_PROTO_MALFORMED;
+    xferSessLog(s, XFER_LOG_ERROR, 2, code, ep.related_file_id,
+                ep.msg[0] ? ep.msg : "Peer reported error");
+    return code;
+  }
+  xferSessLog(s, XFER_LOG_ERROR, 2, XFER_ERR_PROTO_MALFORMED, len,
+              "Malformed ERROR frame from peer");
+  return XFER_ERR_PROTO_MALFORMED;
+}
 int xferSessRunSender(XferSession *s) {
   XferHelloPayload hi = {0}, ack;
-  uint8_t hb[256], mb[40], *cb = NULL;
+  uint8_t hb[320], mb[40], *cb = NULL;
   size_t hl = 0, si;
   XferControlHeader chdr;
   XferManifestMeta meta;
   uint32_t ph = 2;
   uint16_t i;
   XferStatus st;
-  if ((st = s->transport->ops->connect(s->transport, &s->ctrl_conn, s->host, s->port, 5000,
-                                       s->cancel)) != XFER_OK) {
+  if ((st = s->transport->ops->connect(s->transport, &s->ctrl_conn, s->host, s->port,
+                                       XFER_HANDSHAKE_TIMEOUT_MS, s->cancel)) != XFER_OK) {
+    xferSessLog(s, XFER_LOG_ERROR, 2, st, s->port, "TCP connect failed");
     goto fin;
   }
   (void)s->transport->ops->setOpt(s->ctrl_conn, XFER_OPT_NODELAY, 1);
@@ -686,20 +699,36 @@ int xferSessRunSender(XferSession *s) {
   hi.crypto_mode = (uint8_t)s->crypto_mode;
   hi.device_name_len = (uint16_t)strlen(s->device_name);
   memcpy(hi.device_name, s->device_name, hi.device_name_len);
-  if ((st = xferCodecEncodeHello(hb, 256, &hl, &hi, false)) != XFER_OK) {
+  if ((st = xferCodecEncodeHello(hb, sizeof(hb), &hl, &hi, false)) != XFER_OK) {
     goto fin;
   }
   xferCryptoFeedTranscript(s->crypto, hb, hl);
-  if ((st = xferSessSendCtrl(s, XFER_MSG_HELLO, hb, (uint32_t)hl, 5000)) != XFER_OK ||
-      (st = xferSessRecvCtrl(s, &chdr, hb, 256, 5000, s->cancel)) != XFER_OK) {
+  if ((st = xferSessSendCtrl(s, XFER_MSG_HELLO, hb, (uint32_t)hl, XFER_HANDSHAKE_TIMEOUT_MS)) !=
+      XFER_OK) {
+    xferSessLog(s, XFER_LOG_ERROR, 2, st, 0, "Failed to send HELLO");
     goto fin;
   }
-  if (chdr.msg_type != XFER_MSG_HELLO_ACK ||
-      (st = xferCodecDecodeHello(&ack, hb, chdr.payload_len, true)) != XFER_OK) {
+  if ((st = xferSessRecvCtrl(s, &chdr, hb, sizeof(hb), XFER_HANDSHAKE_TIMEOUT_MS, s->cancel)) !=
+      XFER_OK) {
+    xferSessLog(s, XFER_LOG_ERROR, 2, st, 0, "Failed to receive HELLO_ACK");
+    goto fin;
+  }
+  if (chdr.msg_type == XFER_MSG_ERROR) {
+    st = decodePeerErr(s, hb, chdr.payload_len);
+    goto fin;
+  }
+  if (chdr.msg_type != XFER_MSG_HELLO_ACK) {
+    st = XFER_ERR_PROTO_MALFORMED;
+    xferSessLog(s, XFER_LOG_ERROR, 2, st, chdr.msg_type, "Expected HELLO_ACK");
+    goto fin;
+  }
+  if ((st = xferCodecDecodeHello(&ack, hb, chdr.payload_len, true)) != XFER_OK) {
+    xferSessLog(s, XFER_LOG_ERROR, 2, st, chdr.payload_len, "Invalid HELLO_ACK payload");
     goto fin;
   }
   if (ack.crypto_mode != (uint8_t)s->crypto_mode) {
     st = XFER_ERR_CRYPTO_DOWNGRADE;
+    xferSessLog(s, XFER_LOG_ERROR, 2, st, ack.crypto_mode, "Encryption mode mismatch in HELLO_ACK");
     goto fin;
   }
   xferCryptoFeedTranscript(s->crypto, hb, chdr.payload_len);
@@ -711,6 +740,7 @@ int xferSessRunSender(XferSession *s) {
   if (s->crypto_mode) {
     xferSessSetState(s, XFER_STATE_AUTHENTICATING, XFER_OK);
     if ((st = authS(s)) != XFER_OK) {
+      xferSessLog(s, XFER_LOG_ERROR, 2, st, 0, "Authentication failed");
       goto fin;
     }
   }
@@ -803,8 +833,16 @@ int xferSessRunSender(XferSession *s) {
       if ((st = xferSessRecvCtrl(s, &chdr, cb, rc, 30000, s->cancel)) != XFER_OK) {
         goto fin;
       }
-      if (chdr.msg_type != XFER_MSG_RESUME_BITMAP ||
-          (st = xferCodecDecodeResumeHdr(&rh, cb, chdr.payload_len)) != XFER_OK) {
+      if (chdr.msg_type == XFER_MSG_ERROR) {
+        st = decodePeerErr(s, cb, chdr.payload_len);
+        goto fin;
+      }
+      if (chdr.msg_type != XFER_MSG_RESUME_BITMAP) {
+        st = XFER_ERR_PROTO_MALFORMED;
+        xferSessLog(s, XFER_LOG_ERROR, 2, st, chdr.msg_type, "Expected RESUME_BITMAP");
+        goto fin;
+      }
+      if ((st = xferCodecDecodeResumeHdr(&rh, cb, chdr.payload_len)) != XFER_OK) {
         goto fin;
       }
       if (rh.data_len && (st = xferBitmapDeserializeSlice(
@@ -970,7 +1008,11 @@ int xferSessRunSender(XferSession *s) {
     uint8_t sdb[16];
     (void)xferCodecEncodeSenderDrained(sdb, 16, &sd);
     if ((st = xferSessSendCtrl(s, XFER_MSG_SENDER_DRAINED, sdb, 16, 30000)) != XFER_OK ||
-        (st = xferSessRecvCtrl(s, &chdr, hb, 256, 30000, s->cancel)) != XFER_OK) {
+        (st = xferSessRecvCtrl(s, &chdr, hb, sizeof(hb), 30000, s->cancel)) != XFER_OK) {
+      goto fin;
+    }
+    if (chdr.msg_type == XFER_MSG_ERROR) {
+      st = decodePeerErr(s, hb, chdr.payload_len);
       goto fin;
     }
     if (chdr.msg_type != XFER_MSG_SESSION_DONE) {

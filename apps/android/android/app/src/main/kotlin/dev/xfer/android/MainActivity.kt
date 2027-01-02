@@ -22,7 +22,9 @@ import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import kotlinx.coroutines.*
-import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.locks.ReentrantReadWriteLock
+import kotlin.concurrent.read
+import kotlin.concurrent.write
 
 class MainActivity : FlutterActivity() {
   companion object {
@@ -37,7 +39,7 @@ class MainActivity : FlutterActivity() {
   private var eventSink: EventChannel.EventSink? = null
   private var service: XferTransferService? = null
   private var stateCollectJob: Job? = null; private var eventCollectJob: Job? = null; private var discoveryJob: Job? = null
-  private val discoveryHandle = AtomicLong(0L); private var discoveryLocks: LockManager? = null
+  private val discoveryLock = ReentrantReadWriteLock(); private var discoveryHandle = 0L; private var discoveryLocks: LockManager? = null
   private val queue = mutableListOf<SourceItem>(); private val pendingSharedUris = mutableListOf<Uri>()
   private var pendingResult: MethodChannel.Result? = null; private var pendingVaultEncrypt = true; private var pendingVaultPass: ByteArray? = null
   private val app: XferApp get() = application as XferApp
@@ -113,27 +115,37 @@ class MainActivity : FlutterActivity() {
     return t to defPort
   }
   private fun startDiscovery() {
-    if (discoveryJob != null) return
+    if (discoveryJob != null || service?.transferState?.value?.isReceiving == true) return
     (discoveryLocks ?: LockManager(this).also { discoveryLocks = it }).acquireMulticast()
     discoveryJob = scope.launch(Dispatchers.IO) {
       val h = XferNative.discoveryCreate(47910, app.settings.getCurrent().deviceName.toByteArray(Charsets.UTF_8))
       if (h == 0L) return@launch
-      if (!discoveryHandle.compareAndSet(0L, h)) { XferNative.discoveryDestroy(h); return@launch }
-      if (XferNative.discoveryStart(h) != 0) { val dh = discoveryHandle.getAndSet(0L); if (dh != 0L) XferNative.discoveryDestroy(dh); return@launch }
+      val installed = discoveryLock.write { if (discoveryHandle == 0L) { discoveryHandle = h; true } else false }
+      if (!installed) { XferNative.discoveryDestroy(h); return@launch }
+      if (XferNative.discoveryStart(h) != 0) {
+        val dh = discoveryLock.write { if (discoveryHandle == h) { discoveryHandle = 0L; h } else 0L }
+        if (dh != 0L) XferNative.discoveryDestroy(dh)
+        return@launch
+      }
       try {
-        while (discoveryHandle.get() == h) {
-          val list = (XferNative.discoverySnapshot(h) ?: emptyArray()).mapNotNull { raw ->
+        while (isActive) {
+          val snap = discoveryLock.read { if (discoveryHandle == h) XferNative.discoverySnapshot(h) else null }
+          if (snap == null && discoveryLock.read { discoveryHandle != h }) break
+          val list = (snap ?: emptyArray()).mapNotNull { raw ->
             val p = raw.toString(Charsets.UTF_8).split('\t', limit = 6)
             if (p.size < 6) null else mapOf("instanceId" to (p[0].toLongOrNull() ?: 0L), "ip" to p[1], "port" to (p[2].toIntOrNull() ?: 47911), "osKind" to (p[3].toIntOrNull() ?: 0), "flags" to (p[4].toIntOrNull() ?: 0), "name" to p[5])
           }
           emitEvent(mapOf("event" to "peers", "items" to list)); delay(1200L)
         }
-      } finally { val dh = discoveryHandle.getAndSet(0L); if (dh != 0L) XferNative.discoveryDestroy(dh) }
+      } finally {
+        val dh = discoveryLock.write { if (discoveryHandle == h) { discoveryHandle = 0L; h } else 0L }
+        if (dh != 0L) XferNative.discoveryDestroy(dh)
+      }
     }
   }
   private fun stopDiscovery() {
     discoveryJob?.cancel(); discoveryJob = null; discoveryLocks?.releaseMulticast()
-    val dh = discoveryHandle.getAndSet(0L)
+    val dh = discoveryLock.write { val cur = discoveryHandle; discoveryHandle = 0L; cur }
     if (dh != 0L) CoroutineScope(Dispatchers.IO).launch { XferNative.discoveryDestroy(dh) }
   }
 
@@ -166,7 +178,7 @@ class MainActivity : FlutterActivity() {
       "removeQueueItem" -> { val i = call.argument<Int>("index") ?: -1; if (i in queue.indices) { queue.removeAt(i); result.success(true) } else result.success(false) }
       "clearQueue" -> { queue.clear(); result.success(true) }
       "setDiscoveryActive" -> { if (call.argument<Boolean>("active") == true) startDiscovery() else stopDiscovery(); result.success(true) }
-      "probeDiscovery" -> { val h = discoveryHandle.get(); if (h != 0L) scope.launch(Dispatchers.IO) { XferNative.discoveryProbeNow(h) }; result.success(true) }
+      "probeDiscovery" -> { scope.launch(Dispatchers.IO) { discoveryLock.read { if (discoveryHandle != 0L) XferNative.discoveryProbeNow(discoveryHandle) } }; result.success(true) }
       "scanQr" -> {
         if (pendingResult != null) { result.error("BUSY", "Scanner already open", null); return }
         pendingResult = result
@@ -186,12 +198,22 @@ class MainActivity : FlutterActivity() {
         if (svc == null) { pb?.fill(0); result.success("Transfer service is not ready."); return@launch }
         if (queue.isEmpty()) { pb?.fill(0); result.success("Add at least one file or folder first."); return@launch }
         requestTransferPermissions()
-        ContextCompat.startForegroundService(this@MainActivity, Intent(this@MainActivity, XferTransferService::class.java))
         val s = app.settings.getCurrent()
         val err = if (target.startsWith("xfer://v1?")) {
-          val dec = XferNative.uriDecode(target.toByteArray(Charsets.UTF_8))?.toString(Charsets.UTF_8)?.split('\t')
-          if (dec != null && dec.size >= 4) svc.startSend(dec[0], dec[1].toIntOrNull() ?: 47911, queue.toList(), s, hexToBytes(dec[2]), hexToBytes(dec[3]), pb)
-          else { pb?.fill(0); "Invalid pairing URI." }
+          val raw = XferNative.uriDecode(target.toByteArray(Charsets.UTF_8))
+          val dec = raw?.toString(Charsets.UTF_8)?.split('\t')
+          raw?.fill(0)
+          val pk = dec?.getOrNull(2)?.let { hexToBytes(it) }
+          val psk = dec?.getOrNull(3)?.let { hexToBytes(it) }
+          try {
+            if (dec != null && dec.size >= 4 && pk != null && psk != null) {
+              svc.startSend(dec[0], dec[1].toIntOrNull() ?: 47911, queue.toList(), s, pk, psk, pb)
+            } else {
+              pb?.fill(0); "Invalid pairing URI."
+            }
+          } finally {
+            psk?.fill(0)
+          }
         } else {
           val parsed = parseHostPort(target, s.tcpPort)
           if (parsed == null) { pb?.fill(0); "Invalid host or port (use IP:47911)." }
@@ -202,7 +224,7 @@ class MainActivity : FlutterActivity() {
       "startReceive" -> scope.launch {
         val svc = service ?: run { result.success("Transfer service is not ready."); return@launch }
         requestTransferPermissions()
-        ContextCompat.startForegroundService(this@MainActivity, Intent(this@MainActivity, XferTransferService::class.java))
+        stopDiscovery()
         result.success(svc.startReceive(app.settings.getCurrent()))
       }
       "confirmAuth" -> scope.launch {

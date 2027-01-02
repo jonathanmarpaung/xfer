@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 import '../models/xfer_models.dart';
 import '../platform/xfer_channel.dart';
 
-class ToastMessage { const ToastMessage(this.text, {this.isError = false}); final String text; final bool isError; }
+class ToastMessage { const ToastMessage(this.text, {this.isError = false, this.details}); final String text; final bool isError; final String? details; }
 
 class XferController extends ChangeNotifier {
   XferController({XferChannel? channel}) : _ch = channel ?? XferChannel();
@@ -49,7 +49,7 @@ class XferController extends ChangeNotifier {
     notifyListeners();
   }
   @override void dispose() { _sub?.cancel(); super.dispose(); }
-  void _emitToast(String text, {bool isError = false}) { _pendingToast = ToastMessage(text, isError: isError); notifyListeners(); }
+  void _emitToast(String text, {bool isError = false, String? details}) { _pendingToast = ToastMessage(text, isError: isError, details: details); notifyListeners(); }
 
   Future<void> setTab(XferTab next) async {
     if (_tab == next) return; _tab = next;
@@ -74,7 +74,7 @@ class XferController extends ChangeNotifier {
             } else if (_transfer.stateCode == 8) {
               _emitToast('Transfer cancelled.');
             } else if (_transfer.stateCode == 9) {
-              _emitToast('Transfer failed: ${_transfer.errorHint}', isError: true);
+              _emitToast('Transfer failed: ${_transfer.errorHint}', isError: true, details: _transfer.errorDetails.isNotEmpty ? _transfer.errorDetails : null);
             }
           }
         }

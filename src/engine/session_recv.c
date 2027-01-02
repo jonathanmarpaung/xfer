@@ -702,9 +702,30 @@ static int bindWorker(void *arg) {
   xferAtomicStoreU32(&pb->done, 1u, XFER_MO_RELEASE);
   return 0;
 }
+static void sendPeerErr(XferSession *s, XferStatus code, const char *msg) {
+  XferErrorPayload ep;
+  uint8_t eb[288];
+  size_t el = 0u, ml = 0u;
+  if (!s || !s->ctrl_conn) {
+    return;
+  }
+  memset(&ep, 0, sizeof(ep));
+  ep.status_code = (int32_t)code;
+  if (msg && msg[0]) {
+    ml = strlen(msg);
+    if (ml > 256u) {
+      ml = 256u;
+    }
+    memcpy(ep.msg, msg, ml);
+    ep.msg_len = (uint16_t)ml;
+  }
+  if (xferCodecEncodeError(eb, sizeof(eb), &el, &ep) == XFER_OK) {
+    (void)xferSessSendCtrl(s, XFER_MSG_ERROR, eb, (uint32_t)el, 2000u);
+  }
+}
 int xferSessRunReceiver(XferSession *s) {
   XferHelloPayload hi, ack = {0};
-  uint8_t hb[256], *cb = NULL;
+  uint8_t hb[320], *cb = NULL;
   size_t hl = 0;
   XferControlHeader chdr;
   XferManifestMeta meta;
@@ -713,6 +734,7 @@ int xferSessRunReceiver(XferSession *s) {
   uint64_t fb = 0, lt = 0, lc = 0, lw = 0, ld = 0;
   XferStatus st;
   if ((st = xferPalDirCreateRecursive(s->dest_dir, false)) != XFER_OK) {
+    xferSessLog(s, XFER_LOG_ERROR, 3, st, 0, "Cannot create destination folder");
     goto fin;
   }
   for (;;) {
@@ -721,26 +743,43 @@ int xferSessRunReceiver(XferSession *s) {
       continue;
     }
     if (st != XFER_OK) {
+      xferSessLog(s, XFER_LOG_ERROR, 3, st, 0, "TCP accept failed");
       goto fin;
     }
     break;
   }
   (void)s->transport->ops->setOpt(s->ctrl_conn, XFER_OPT_NODELAY, 1);
-  if ((st = xferSessRecvCtrl(s, &chdr, hb, 256, 5000, s->cancel)) != XFER_OK) {
+  if ((st = xferSessRecvCtrl(s, &chdr, hb, sizeof(hb), XFER_HANDSHAKE_TIMEOUT_MS, s->cancel)) !=
+      XFER_OK) {
+    xferSessLog(s, XFER_LOG_ERROR, 3, st, 0, "Failed to receive HELLO");
     goto fin;
   }
-  if (chdr.msg_type != XFER_MSG_HELLO ||
-      (st = xferCodecDecodeHello(&hi, hb, chdr.payload_len, false)) != XFER_OK) {
+  if (chdr.msg_type != XFER_MSG_HELLO) {
+    st = XFER_ERR_PROTO_MALFORMED;
+    xferSessLog(s, XFER_LOG_ERROR, 3, st, chdr.msg_type, "Expected HELLO");
+    sendPeerErr(s, st, "Expected HELLO frame");
+    goto fin;
+  }
+  if ((st = xferCodecDecodeHello(&hi, hb, chdr.payload_len, false)) != XFER_OK) {
+    xferSessLog(s, XFER_LOG_ERROR, 3, st, chdr.payload_len, "Invalid HELLO payload");
+    sendPeerErr(s, st, "Invalid HELLO payload");
     goto fin;
   }
   if (hi.crypto_mode != (uint8_t)s->crypto_mode) {
+    char em[96];
     st = XFER_ERR_CRYPTO_DOWNGRADE;
+    (void)snprintf(em, sizeof(em), "Encryption mode mismatch (receiver=%u, sender=%u)",
+                   (unsigned)s->crypto_mode, (unsigned)hi.crypto_mode);
+    xferSessLog(s, XFER_LOG_ERROR, 3, st, hi.crypto_mode, em);
+    sendPeerErr(s, st, em);
     goto fin;
   }
   xferCryptoFeedTranscript(s->crypto, hb, chdr.payload_len);
   s->slab_size = hi.slab_size < s->req_slab_size ? hi.slab_size : s->req_slab_size;
   if (!xferIsPow2U32(s->slab_size) || s->slab_size < XFER_SLAB_MIN_BYTES) {
     st = XFER_ERR_PROTO_MALFORMED;
+    xferSessLog(s, XFER_LOG_ERROR, 3, st, s->slab_size, "Invalid slab size");
+    sendPeerErr(s, st, "Invalid slab size");
     goto fin;
   }
   {
@@ -762,35 +801,52 @@ int xferSessRunReceiver(XferSession *s) {
   }
   ack.device_name_len = (uint16_t)strlen(s->device_name);
   memcpy(ack.device_name, s->device_name, ack.device_name_len);
-  if ((st = xferCodecEncodeHello(hb, 256, &hl, &ack, true)) != XFER_OK) {
+  if ((st = xferCodecEncodeHello(hb, sizeof(hb), &hl, &ack, true)) != XFER_OK) {
     goto fin;
   }
   xferCryptoFeedTranscript(s->crypto, hb, hl);
-  if ((st = xferSessSendCtrl(s, XFER_MSG_HELLO_ACK, hb, (uint32_t)hl, 5000)) != XFER_OK) {
+  if ((st = xferSessSendCtrl(s, XFER_MSG_HELLO_ACK, hb, (uint32_t)hl, XFER_HANDSHAKE_TIMEOUT_MS)) !=
+      XFER_OK) {
+    xferSessLog(s, XFER_LOG_ERROR, 3, st, 0, "Failed to send HELLO_ACK");
     goto fin;
   }
   if (s->crypto_mode) {
     xferSessSetState(s, XFER_STATE_AUTHENTICATING, XFER_OK);
     if ((st = authR(s)) != XFER_OK) {
+      xferSessLog(s, XFER_LOG_ERROR, 3, st, 0, "Authentication failed");
       goto fin;
     }
   }
   xferSessSetState(s, XFER_STATE_MANIFEST_SYNC, XFER_OK);
-  if ((st = xferSessRecvCtrl(s, &chdr, hb, 256, 30000, s->cancel)) != XFER_OK) {
+  if ((st = xferSessRecvCtrl(s, &chdr, hb, sizeof(hb), 30000, s->cancel)) != XFER_OK) {
+    xferSessLog(s, XFER_LOG_ERROR, 3, st, 0, "Failed to receive MANIFEST_META");
     goto fin;
   }
-  if (chdr.msg_type != XFER_MSG_MANIFEST_META ||
-      (st = xferCodecDecodeManifestMeta(&meta, hb, chdr.payload_len)) != XFER_OK) {
+  if (chdr.msg_type != XFER_MSG_MANIFEST_META) {
+    st = XFER_ERR_PROTO_MALFORMED;
+    xferSessLog(s, XFER_LOG_ERROR, 3, st, chdr.msg_type, "Expected MANIFEST_META");
+    goto fin;
+  }
+  if ((st = xferCodecDecodeManifestMeta(&meta, hb, chdr.payload_len)) != XFER_OK) {
     goto fin;
   }
   {
-    uint64_t need = meta.total_data_bytes + UINT64_C(4194304);
+    uint64_t need = 0u;
+    if (xferSafeAddU64(&need, meta.total_data_bytes, UINT64_C(4194304)) != XFER_OK) {
+      st = XFER_ERR_OVERFLOW;
+      goto fin;
+    }
     if (s->crypto_mode == XFER_CRYPTO_AT_REST) {
-      need += (uint64_t)meta.file_count * 144u + (uint64_t)meta.total_large_blocks * 16u;
+      if (xferSafeAddU64(&need, need, (uint64_t)meta.file_count * 144u) != XFER_OK ||
+          xferSafeAddU64(&need, need, (uint64_t)meta.total_large_blocks * 16u) != XFER_OK) {
+        st = XFER_ERR_OVERFLOW;
+        goto fin;
+      }
     }
     if (xferPalDiskFreeSpace(&fb, NULL, s->dest_dir) == XFER_OK && meta.total_data_bytes &&
         fb < need) {
       st = XFER_ERR_IO_DISK_FULL;
+      sendPeerErr(s, st, "Insufficient free disk space on receiver");
       goto fin;
     }
   }
@@ -814,8 +870,11 @@ int xferSessRunReceiver(XferSession *s) {
       if ((st = xferSessRecvCtrl(s, &chdr, cb, 20 + mc, 30000, s->cancel)) != XFER_OK) {
         goto fin;
       }
-      if (chdr.msg_type != XFER_MSG_MANIFEST_CHUNK ||
-          (st = xferCodecDecodeManifestChunkHdr(&mch, cb, chdr.payload_len, mc)) != XFER_OK) {
+      if (chdr.msg_type != XFER_MSG_MANIFEST_CHUNK) {
+        st = XFER_ERR_PROTO_MALFORMED;
+        goto fin;
+      }
+      if ((st = xferCodecDecodeManifestChunkHdr(&mch, cb, chdr.payload_len, mc)) != XFER_OK) {
         goto fin;
       }
       if (xferHash64(cb + 20, mch.raw_size) != mch.chunk_xxh3) {

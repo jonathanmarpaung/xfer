@@ -25,7 +25,7 @@ data class SourceItem(val relPath: String, val size: Long, val mtimeNs: Long, va
 }
 data class TransferState(
   val isActive: Boolean = false, val isReceiving: Boolean = false, val stateCode: Int = 0,
-  val lastError: Int = 0, val errorHint: String = "", val totalBytes: Long = 0L,
+  val lastError: Int = 0, val errorHint: String = "", val errorDetails: String = "", val totalBytes: Long = 0L,
   val diskBytesDone: Long = 0L, val totalFiles: Int = 0, val filesDone: Int = 0,
   val filesSkipped: Int = 0, val netBps: Long = 0L, val etaSeconds: Long = 0L,
   val listeningIp: String? = null, val listeningPort: Int = 0, val pairingUri: String? = null,
@@ -34,7 +34,7 @@ data class TransferState(
 ) {
   fun toMap(): Map<String, Any?> = mapOf(
     "event" to "transfer_state", "isActive" to isActive, "isReceiving" to isReceiving,
-    "stateCode" to stateCode, "lastError" to lastError, "errorHint" to errorHint,
+    "stateCode" to stateCode, "lastError" to lastError, "errorHint" to errorHint, "errorDetails" to errorDetails,
     "totalBytes" to totalBytes, "diskBytesDone" to diskBytesDone, "totalFiles" to totalFiles,
     "filesDone" to filesDone, "filesSkipped" to filesSkipped, "netBps" to netBps,
     "etaSeconds" to etaSeconds, "listeningIp" to listeningIp, "listeningPort" to listeningPort,

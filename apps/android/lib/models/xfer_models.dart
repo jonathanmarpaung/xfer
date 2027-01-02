@@ -54,19 +54,19 @@ class PeerInfo {
 class TransferState {
   const TransferState({
     this.isActive = false, this.isReceiving = false, this.stateCode = 0, this.lastError = 0,
-    this.errorHint = '', this.totalBytes = 0, this.diskBytesDone = 0, this.totalFiles = 0,
+    this.errorHint = '', this.errorDetails = '', this.totalBytes = 0, this.diskBytesDone = 0, this.totalFiles = 0,
     this.filesDone = 0, this.filesSkipped = 0, this.netBps = 0, this.etaSeconds = 0,
     this.listeningIp, this.listeningPort = 0, this.pairingUri, this.isExporting = false,
     this.isPaused = false, this.activeChannels = 0, this.isEncrypted = false, this.isAtRest = false,
   });
   final bool isActive, isReceiving, isExporting, isPaused, isEncrypted, isAtRest;
   final int stateCode, lastError, totalBytes, diskBytesDone, totalFiles, filesDone, filesSkipped, netBps, etaSeconds, listeningPort, activeChannels;
-  final String errorHint; final String? listeningIp, pairingUri;
+  final String errorHint, errorDetails; final String? listeningIp, pairingUri;
   bool get shouldShowDialog => isActive && ((stateCode >= 3 && stateCode <= 6) || isExporting || !isReceiving);
   factory TransferState.fromMap(Map<Object?, Object?> m) => TransferState(
     isActive: (m['isActive'] as bool?) ?? false, isReceiving: (m['isReceiving'] as bool?) ?? false,
     stateCode: (m['stateCode'] as num?)?.toInt() ?? 0, lastError: (m['lastError'] as num?)?.toInt() ?? 0,
-    errorHint: (m['errorHint'] as String?) ?? '', totalBytes: (m['totalBytes'] as num?)?.toInt() ?? 0,
+    errorHint: (m['errorHint'] as String?) ?? '', errorDetails: (m['errorDetails'] as String?) ?? '', totalBytes: (m['totalBytes'] as num?)?.toInt() ?? 0,
     diskBytesDone: (m['diskBytesDone'] as num?)?.toInt() ?? 0, totalFiles: (m['totalFiles'] as num?)?.toInt() ?? 0,
     filesDone: (m['filesDone'] as num?)?.toInt() ?? 0, filesSkipped: (m['filesSkipped'] as num?)?.toInt() ?? 0,
     netBps: (m['netBps'] as num?)?.toInt() ?? 0, etaSeconds: (m['etaSeconds'] as num?)?.toInt() ?? 0,

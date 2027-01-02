@@ -1,2 +1,4 @@
+-keepattributes Signature,InnerClasses,EnclosingMethod
 -keep class dev.xfer.android.jni.** { *; }
 -keepclassmembers class dev.xfer.android.jni.** { *; }
+-keep class dev.xfer.android.model.** { *; }

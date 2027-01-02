@@ -93,6 +93,21 @@ void SessionHost::pause() { std::lock_guard<std::mutex> lk(m_mtx); if (m_session
 void SessionHost::resume() { std::lock_guard<std::mutex> lk(m_mtx); if (m_session) { (void)xferSessionResume(m_session); } }
 void SessionHost::cancel(bool kp) { std::lock_guard<std::mutex> lk(m_mtx); if (m_session) { (void)xferSessionCancel(m_session, kp); } }
 bool SessionHost::get_stats(XferStats &o) { std::lock_guard<std::mutex> lk(m_mtx); return m_session && (xferSessionGetStats(m_session, &o) == XFER_OK); }
+std::string SessionHost::drain_logs() {
+  std::lock_guard<std::mutex> lk(m_mtx);
+  if (!m_session) { return {}; }
+  std::string out;
+  XferLogEntry e{};
+  for (int i = 0; i < 32 && xferSessionPopLog(m_session, &e) == XFER_OK; ++i) {
+    char line[320];
+    const char *st = xferStatusString(static_cast<XferStatus>(e.status_code));
+    std::snprintf(line, sizeof(line), "[L%u/M%u] %s (%s = %d)\n",
+                  static_cast<unsigned>(e.level), static_cast<unsigned>(e.module_id),
+                  e.msg, st, static_cast<int>(e.status_code));
+    out += line;
+  }
+  return out;
+}
 
 void SessionHost::finish_and_destroy_session() {
   XferSession *sess = nullptr;
